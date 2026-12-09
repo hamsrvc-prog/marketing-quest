@@ -1,0 +1,1822 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Marketing Quest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --ink:#16213a;
+  --sky:#cfe8ff;
+  --paper:#ffffff;
+  --coin:#ffc22e;
+  --coral:#ff5d4a;
+  --leaf:#2fbf71;
+  --sea:#2f7df6;
+  --soft:#eef6ff;
+  --muted:#56627e;
+  --font-display:'Mitr','Noto Sans Thai',system-ui,sans-serif;
+  --font-body:'Noto Sans Thai','Sarabun',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font:400 15px/1.55 var(--font-body);color:var(--ink);background:linear-gradient(#a9d6ff,#e3f2ff);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,h4,p{margin:0}
+h1,h2,h3,h4{font-family:var(--font-display);font-weight:500;line-height:1.4;text-wrap:balance}
+small{font-size:12px}
+:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+.ic{flex:none;display:block}
+#app{position:relative;height:100%;max-width:880px;margin:0 auto;background:var(--soft);overflow:hidden}
+#view{height:100%;display:flex;flex-direction:column}
+#layer{position:absolute;inset:0;z-index:30;pointer-events:none}
+#layer>*{pointer-events:auto}
+@media(min-width:520px){#app{border-left:3px solid var(--ink);border-right:3px solid var(--ink)}}
+
+/* demo bar */
+.demo{flex:none;display:flex;align-items:center;gap:10px;padding:6px 12px;padding-top:calc(6px + env(safe-area-inset-top));background:var(--ink);color:#fff;font-size:12px}
+.dtag{font-weight:700;letter-spacing:.04em;background:var(--coin);color:var(--ink);padding:0 8px;border-radius:6px}
+.seg{display:flex;border:2px solid #fff;border-radius:99px;overflow:hidden}
+.seg button{border:0;background:transparent;color:#fff;padding:2px 14px;font-size:12px;font-weight:500;min-height:26px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:700}
+.dreset{margin-left:auto;background:none;border:0;color:#cfd8f0;text-decoration:underline;font-size:12px;padding:4px}
+
+/* awning */
+.awning-wrap{position:relative;height:26px;flex:none;filter:drop-shadow(0 2.5px 0 var(--ink));z-index:5;margin-bottom:-6px}
+.awning{position:absolute;left:0;right:0;top:0;height:12px;background:repeating-linear-gradient(90deg,var(--coral) 0 28px,#fff 28px 56px)}
+.awning::after{content:'';position:absolute;left:0;right:0;top:100%;height:14px;background:repeating-linear-gradient(90deg,var(--coral) 0 28px,#fff 28px 56px);-webkit-mask:radial-gradient(circle at 14px 0,#000 13.5px,transparent 14.5px) 0 0/28px 100% repeat-x;mask:radial-gradient(circle at 14px 0,#000 13.5px,transparent 14.5px) 0 0/28px 100% repeat-x}
+
+/* top bar */
+.top{flex:none;display:flex;align-items:center;gap:10px;padding:12px 14px 6px}
+.bust{width:48px;height:48px;border:2.5px solid var(--ink);border-radius:14px;background:var(--sky);overflow:hidden;flex:none}
+.bust svg{width:100%;height:100%;display:block}
+.who{display:flex;flex-direction:column;min-width:0;flex:1}
+.who b{font:500 17px/1.3 var(--font-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who span{font-size:12.5px;color:var(--muted)}
+.wallet{display:flex;flex-direction:column;align-items:flex-end}
+.wal{display:inline-flex;align-items:center;gap:6px;background:var(--coin);border:2.5px solid var(--ink);border-radius:99px;padding:1px 12px 1px 5px;font:600 18px/1.4 var(--font-display);box-shadow:0 2px 0 var(--ink)}
+.coin{width:20px;height:20px;border-radius:50%;background:#fff3b8;border:2px solid var(--ink);display:inline-block;position:relative}
+.coin::after{content:'';position:absolute;inset:4px;border-radius:50%;border:2px solid var(--ink);opacity:.55}
+.wallet small{color:var(--muted);margin-top:2px}
+.xpwrap{flex:none;padding:0 14px 8px}
+.xp{height:13px;border:2.5px solid var(--ink);border-radius:99px;background:#fff;overflow:hidden}
+.xp i{display:block;height:100%;background:repeating-linear-gradient(45deg,var(--coin) 0 8px,#ffd96b 8px 16px);transition:width .5s}
+.xpl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:3px}
+
+main{flex:1;min-height:0;overflow-y:auto;padding:12px 14px 22px;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column}
+nav{flex:none;display:grid;grid-template-columns:repeat(5,1fr);border-top:3px solid var(--ink);background:#fff;padding-bottom:env(safe-area-inset-bottom)}
+nav button{position:relative;border:0;background:none;padding:7px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11.5px;color:var(--muted);min-height:54px}
+nav button .nb{display:grid;place-items:center;width:42px;height:28px;border-radius:10px;border:2.5px solid transparent}
+nav button[aria-current=page]{color:var(--ink);font-weight:700}
+nav button[aria-current=page] .nb{background:var(--coin);border-color:var(--ink)}
+.badge{position:absolute;top:4px;right:calc(50% - 26px);min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--coral);border:2px solid var(--ink);color:var(--ink);font:600 11px/14px var(--font-display);text-align:center}
+.badge.dot{min-width:12px;width:12px;height:12px;padding:0;animation:pulse 1.2s infinite}
+
+/* basics */
+.card{background:#fff;border:2.5px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:12px 14px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;align-items:center;gap:10px}
+.sp{flex:1}
+.muted{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:8px 18px;border:2.5px solid var(--ink);border-radius:14px;background:#fff;font:500 16px/1.3 var(--font-display);box-shadow:0 3px 0 var(--ink);text-decoration:none;color:var(--ink);transition:transform .08s,box-shadow .08s}
+.btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 var(--ink)}
+.btn.pri{background:var(--coin)}
+.btn.go{background:var(--leaf)}
+.btn.bad{background:var(--coral)}
+.btn.block{width:100%}
+.btn.sm{min-height:38px;padding:4px 12px;font-size:14px;border-radius:12px}
+.btn:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:0 9px;border:2px solid var(--ink);border-radius:99px;font-size:12px;font-weight:500;background:#fff;line-height:1.55;white-space:nowrap}
+.chip.coin-bg{background:var(--coin)}
+.chip.leaf{background:var(--leaf)}
+.chip.coral{background:var(--coral)}
+.chip.sea{background:#bcd8ff}
+.tag{position:relative;display:inline-flex;align-items:baseline;gap:3px;padding:2px 10px 2px 21px;background:var(--coin);border:2.5px solid var(--ink);border-radius:6px 14px 14px 6px;font:600 17px/1.4 var(--font-display);transform:rotate(-2deg);white-space:nowrap}
+.tag::before{content:'';position:absolute;left:6px;top:50%;width:7px;height:7px;margin-top:-4px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
+.tag small{font-size:10px;font-weight:500}
+.seg2{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:2.5px solid var(--ink);border-radius:14px;overflow:hidden;background:#fff;margin-bottom:10px}
+.seg2 button{border:0;background:#fff;padding:7px 4px;font:500 14px/1.3 var(--font-display);min-height:42px;border-right:2.5px solid var(--ink)}
+.seg2 button:last-child{border-right:0}
+.seg2 button[aria-pressed=true]{background:var(--coin)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px}
+.chips button{flex:none;display:inline-flex;align-items:center;gap:6px;border:2.5px solid var(--ink);border-radius:99px;background:#fff;padding:4px 12px;font-size:13.5px;font-weight:500;min-height:36px}
+.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
+.chips i{width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);background:var(--sc,#fff)}
+.grp{display:flex;align-items:center;gap:8px;font-size:15px;margin:8px 0 10px}
+.grp i{width:14px;height:14px;border-radius:4px;border:2.5px solid var(--ink);background:var(--sc)}
+.grp small{color:var(--muted);font-family:var(--font-body)}
+.empty-s{text-align:center;padding:26px 12px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.empty-s h3{font-size:18px}
+
+/* quest cards */
+.qcard{display:grid;grid-template-columns:10px 1fr auto;width:100%;text-align:left;padding:0;background:#fff;border:2.5px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);overflow:hidden;margin-bottom:12px;transition:transform .08s,box-shadow .08s}
+.qcard:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.qband{background:var(--sc);border-right:2.5px solid var(--ink)}
+.qmain{padding:10px 8px 10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.qtitle{font:500 16px/1.4 var(--font-display)}
+.qmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.qmeta .sub{background:var(--sc)}
+.due{font-size:12.5px;color:var(--muted)}
+.due.late{color:#c0301f;font-weight:700}
+.qunlock{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted)}
+.qside{padding:10px 10px 10px 0;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:8px}
+.streakbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+
+/* sheet */
+.scrim{position:absolute;inset:0;background:rgba(22,33,58,.55);display:flex;align-items:flex-end;animation:fade .15s}
+.sheet{width:100%;max-height:90%;overflow-y:auto;background:#fff;border:3px solid var(--ink);border-bottom:0;border-radius:22px 22px 0 0;padding:12px 16px calc(22px + env(safe-area-inset-bottom));animation:up .24s cubic-bezier(.2,.9,.3,1);outline:none}
+.grab{width:44px;height:5px;border-radius:9px;background:var(--ink);opacity:.25;margin:0 auto 12px}
+.sheet h2{font-size:21px;margin:6px 0 4px}
+.sheet .desc{color:#2c3856;margin:6px 0 12px}
+.fld{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.fld label,.lab{font-weight:700;font-size:14px}
+input[type=text],input[type=number],input[type=date],input[type=url],select,textarea{border:2.5px solid var(--ink);border-radius:12px;padding:10px 12px;background:#fff;min-height:46px;width:100%}
+textarea{min-height:110px;resize:vertical}
+.hint{font-size:12.5px;color:var(--muted)}
+.err{background:#ffd9d4;border:2.5px solid var(--ink);border-radius:12px;padding:8px 12px;font-size:14px;margin-bottom:12px}
+.note{background:#fff3c4;border:2.5px solid var(--ink);border-radius:12px;padding:8px 12px;font-size:14px;margin-bottom:12px}
+.unl{display:flex;align-items:center;gap:12px;background:var(--soft);border:2.5px dashed var(--ink);border-radius:14px;padding:8px 12px;margin-bottom:12px}
+.unl .bust{width:56px;height:56px}
+.unl b{display:block;font-family:var(--font-display);font-weight:500}
+.codein{display:flex;gap:10px}
+.codein input{font:600 28px/1.2 var(--font-display);text-align:center;letter-spacing:.35em;padding-left:.35em}
+.sthumb{display:block;width:100%;max-width:240px;border:2.5px solid var(--ink);border-radius:12px;overflow:hidden;background:#fff}
+.sthumb img,.sthumb svg{display:block;width:100%;height:auto}
+.opt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:10px 12px;margin-bottom:8px;border:2.5px solid var(--ink);border-radius:14px;background:#fff;box-shadow:0 3px 0 var(--ink);font-size:15px}
+.opt .k{flex:none;width:26px;height:26px;border-radius:50%;border:2.5px solid var(--ink);display:grid;place-items:center;font:600 13px var(--font-display);background:#fff}
+.opt.ok{background:#bff0d3}
+.opt.no{background:#ffc9c2}
+.opt:disabled{cursor:default}
+.explain{background:var(--soft);border:2.5px solid var(--ink);border-radius:12px;padding:8px 12px;margin:10px 0;font-size:14px}
+.qprog{display:flex;gap:6px;margin-bottom:10px}
+.qprog i{flex:1;height:8px;border-radius:9px;border:2px solid var(--ink);background:#fff}
+.qprog i.on{background:var(--coin)}
+.qprog i.ok{background:var(--leaf)}
+.qprog i.no{background:var(--coral)}
+.typepick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.typepick button{display:flex;align-items:center;gap:8px;border:2.5px solid var(--ink);border-radius:12px;background:#fff;padding:8px 10px;font-weight:500;min-height:46px}
+.typepick button.on{background:var(--coin)}
+
+/* map 3d */
+.map3d{position:relative;border:3px solid var(--ink);border-radius:20px;box-shadow:0 4px 0 var(--ink);overflow:hidden;width:100%;flex:1;min-height:160px;max-height:70vh;background:#cfe8ff;margin-bottom:10px}
+.map3dholder{position:absolute;inset:0}
+.map3dholder canvas{display:block;width:100%;height:100%}
+.maploading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:linear-gradient(180deg,#cfe8ff 0 55%,#8fd3a2 55% 100%);font:500 14px var(--font-display);color:var(--muted)}
+.joy{position:absolute;left:14px;bottom:14px;width:92px;height:92px;border-radius:50%;background:rgba(255,255,255,.55);border:3px solid var(--ink);z-index:5;touch-action:none}
+.joyknob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:var(--coin);border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink);pointer-events:none}
+.jumpbtn{position:absolute;right:14px;bottom:14px;width:64px;height:64px;border-radius:50%;background:var(--coin);border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink);display:grid;place-items:center;z-index:5}
+.jumpbtn:active{transform:translateY(3px);box-shadow:0 0 0 var(--ink)}
+.doorprompt{position:absolute;left:50%;bottom:100px;transform:translateX(-50%);z-index:6;width:76%;max-width:230px}
+
+/* wardrobe */
+.stage{position:relative;border:3px solid var(--ink);border-radius:20px;box-shadow:0 4px 0 var(--ink);background:repeating-linear-gradient(135deg,#d9edff 0 18px,#cfe8ff 18px 36px);height:250px;display:grid;place-items:center;overflow:hidden;margin-bottom:12px}
+.stage::after{content:'';position:absolute;left:0;right:0;bottom:0;height:34px;background:#8fd3a2;border-top:3px solid var(--ink)}
+.stage .av{position:relative;z-index:1;height:215px;width:auto;margin-top:-6px;animation:bob 1.8s ease-in-out infinite}
+.plate{position:absolute;z-index:2;bottom:6px;left:50%;transform:translateX(-50%);background:#fff;border:2.5px solid var(--ink);border-radius:8px;padding:0 12px;font:500 14px/1.6 var(--font-display);white-space:nowrap}
+.igrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.item{display:flex;flex-direction:column;gap:4px;align-items:stretch;padding:6px;background:#fff;border:2.5px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink);text-align:center;position:relative;min-width:0}
+.item .ith{height:76px;border-radius:9px;background:var(--sky);display:grid;place-items:center;overflow:hidden}
+.item .ith svg{height:100%;width:100%}
+.item b{font:500 12.5px/1.35 var(--font-body);min-height:34px;display:flex;align-items:center;justify-content:center}
+.item small{color:var(--muted);line-height:1.3}
+.item.on{background:#fff3c4;box-shadow:0 3px 0 var(--ink),0 0 0 3px var(--coin)}
+.item.lock .ith svg{filter:grayscale(1);opacity:.5}
+.item.lock .lk{position:absolute;top:10px;right:10px;background:#fff;border:2px solid var(--ink);border-radius:8px;padding:2px}
+.nothumb{color:var(--muted)}
+.sw{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.sw button{width:44px;height:44px;border-radius:12px;border:2.5px solid var(--ink);background:var(--c);box-shadow:0 3px 0 var(--ink)}
+.sw button[aria-pressed=true]{outline:3px solid var(--coin);outline-offset:2px}
+
+/* rewards */
+.wbig{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--coin);margin-bottom:14px}
+.wbig .n{font:600 34px/1.2 var(--font-display)}
+.rcard{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;margin-bottom:12px;position:relative}
+.rcard h3{font-size:16px}
+.rcard .bar{grid-column:1/-1;height:10px;border:2px solid var(--ink);border-radius:99px;background:#fff;overflow:hidden}
+.rcard .bar i{display:block;height:100%;background:var(--leaf)}
+.ticket{position:relative;background:#fff3c4;border:3px solid var(--ink);border-radius:16px;padding:16px;text-align:center;margin:8px 0 14px}
+.ticket::before,.ticket::after{content:'';position:absolute;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
+.ticket::before{left:-13px}
+.ticket::after{right:-13px}
+.ticket .code{font:600 30px/1.3 var(--font-display);letter-spacing:.1em;border-top:2.5px dashed var(--ink);margin-top:10px;padding-top:8px}
+
+/* board */
+.pod{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:end;gap:8px;margin:6px 0 14px}
+.pcol{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.pcol .pav{width:72px;height:72px}
+.pcol .pav svg{width:100%;height:100%}
+.pcol b{font:500 14px/1.3 var(--font-display);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcol small{color:var(--muted)}
+.pblock{width:100%;border:2.5px solid var(--ink);border-radius:10px 10px 0 0;display:grid;place-items:center;font:600 28px var(--font-display);box-shadow:0 3px 0 var(--ink)}
+.p1 .pblock{height:84px;background:var(--coin)}
+.p2 .pblock{height:62px;background:#dfe7f5}
+.p3 .pblock{height:48px;background:#f2b783}
+.lrow{display:flex;align-items:center;gap:10px;padding:6px 12px 6px 8px;background:#fff;border:2.5px solid var(--ink);border-radius:14px;margin-bottom:8px}
+.lrow.me{background:#fff3c4;box-shadow:0 0 0 3px var(--coin)}
+.lrow .rk{width:28px;text-align:center;font:600 16px var(--font-display)}
+.lrow .lav{width:40px;height:40px;border:2px solid var(--ink);border-radius:10px;background:var(--sky);overflow:hidden}
+.lrow .lav svg{width:100%;height:100%;display:block}
+.lrow .ln{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.lrow .ln b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .lv{font:600 16px var(--font-display)}
+
+/* classroom */
+.steps{display:flex;align-items:center;gap:6px;margin:10px 0 2px;font-size:12.5px}
+.steps span{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.steps span i{width:20px;height:20px;border-radius:50%;border:2.5px solid var(--ink);background:#fff;display:grid;place-items:center;font:600 11px var(--font-display);font-style:normal;color:var(--ink)}
+.steps span.on{color:var(--ink);font-weight:700}
+.steps span.on i{background:var(--coin)}
+.steps span.done i{background:var(--leaf)}
+.steps hr{flex:1;border:0;border-top:2.5px dashed var(--ink);margin:0;opacity:.35;min-width:8px}
+.room{position:relative;border:3px solid var(--ink);border-radius:18px;overflow:hidden;box-shadow:0 4px 0 var(--ink);aspect-ratio:9/11;background:
+  repeating-linear-gradient(0deg,rgba(22,33,58,.07) 0 2px,transparent 2px 48px),
+  repeating-linear-gradient(90deg,rgba(22,33,58,.07) 0 2px,transparent 2px 48px),#f0dfb6}
+.wall{position:absolute;left:0;right:0;top:0;height:17%;background:#fff6dc;border-bottom:3px solid var(--ink);display:flex;align-items:center;gap:10px;padding:0 12px}
+.wb{flex:1;min-width:0;height:72%;background:#fff;border:3px solid var(--ink);border-radius:8px;box-shadow:inset 0 -4px 0 #d9e4f5;padding:2px 10px;display:flex;flex-direction:column;justify-content:center;line-height:1.3}
+.wb b{font:500 14px/1.3 var(--font-display)}
+.wb span{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tdesk{width:20%;height:60%;background:#b9824f;border:3px solid var(--ink);border-radius:8px;display:grid;place-items:center;font:500 12px var(--font-display);color:#fff}
+.floor{position:absolute;left:4%;right:4%;top:20%;bottom:10%;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:2px 6px}
+.seat{position:relative;display:block;padding:0;background:none;border:0;min-width:0;min-height:0;border-radius:10px}
+.seat .chair{position:absolute;left:24%;right:24%;top:34%;height:30%;background:#8a93b1;border:2.5px solid var(--ink);border-radius:8px}
+.seat .sav{position:absolute;left:14%;right:14%;top:-4%;height:68%;z-index:1}
+.seat .sav svg{width:100%;height:100%;display:block}
+.seat .desk{position:absolute;left:4%;right:4%;bottom:2%;height:38%;z-index:2;background:#e8c48a;border:2.5px solid var(--ink);border-radius:8px;display:grid;place-items:center;padding:0 3px;box-shadow:0 3px 0 rgba(22,33,58,.25)}
+.seat .nm{font:500 11.5px/1.2 var(--font-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;color:var(--ink)}
+.seat.empty .desk{background:transparent;border-style:dashed;box-shadow:none;opacity:.5}
+.seat.empty .chair{opacity:.3}
+.seat.sat .desk{background:#bff0d3}
+.seat.mine .desk{background:#fff3c4;outline:3px solid var(--coin);outline-offset:1px}
+.seat.mine.sat .desk{background:#bff0d3}
+.seat.pick .desk{outline:3px solid var(--sea);outline-offset:1px}
+.seat .here{position:absolute;z-index:3;left:50%;top:6%;transform:translateX(-50%);background:var(--coin);border:2.5px solid var(--ink);border-radius:8px;padding:0 8px;font:500 11px/1.6 var(--font-display);white-space:nowrap;animation:pulse 1.2s infinite}
+.seat.shake{animation:shake .35s}
+.door{position:absolute;left:3%;bottom:0;width:15%;height:7.5%;background:#8a5a33;border:3px solid var(--ink);border-bottom:0;border-radius:8px 8px 0 0;display:grid;place-items:center;font:500 10px var(--font-display);color:#fff}
+.walker{position:absolute;left:0;top:0;z-index:6;transition:transform .9s ease-in-out;pointer-events:none}
+.walker svg{width:100%;height:auto;display:block;animation:step .3s ease-in-out infinite}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin:10px 0}
+.legend i{display:inline-block;width:14px;height:12px;border:2px solid var(--ink);border-radius:4px;vertical-align:-1px;margin-right:5px}
+
+/* teacher */
+.tsub{margin-bottom:12px}
+.tsub .hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.tsub .hd .bust{width:40px;height:40px;border-radius:10px}
+.tsub .hd b{display:block;line-height:1.3}
+.tsub .txt{background:var(--soft);border-radius:10px;padding:8px 10px;margin-bottom:8px;white-space:pre-wrap;word-break:break-word}
+.ghead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.ghead h3{font-size:16px;flex:1;min-width:140px}
+.trow{background:#fff;border:2.5px solid var(--ink);border-radius:14px;padding:10px 12px;margin-bottom:10px;display:flex;flex-direction:column;gap:6px;width:100%;text-align:left}
+.prog{height:10px;border:2px solid var(--ink);border-radius:99px;background:#fff;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--leaf)}
+.sw2{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:2px dashed #c3cde3}
+.sw2:last-child{border:0}
+.tg{position:relative;width:52px;height:30px;border-radius:99px;border:2.5px solid var(--ink);background:#fff;flex:none}
+.tg::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--ink);transition:transform .15s}
+.tg[aria-pressed=true]{background:var(--leaf)}
+.tg[aria-pressed=true]::after{transform:translateX(22px)}
+.warn{color:#b3261e;font-weight:700}
+
+/* reveal + projector */
+.reveal{position:absolute;inset:0;background:radial-gradient(circle at 50% 38%,#ffe27a,#ff9a3c);display:flex;align-items:center;justify-content:center;overflow:hidden;animation:fade .2s}
+.rays{position:absolute;left:50%;top:38%;width:220%;aspect-ratio:1;margin:-110% 0 0 -110%;background:repeating-conic-gradient(rgba(255,255,255,.3) 0 8deg,transparent 8deg 16deg);animation:spin 30s linear infinite}
+.rcardx{position:relative;width:min(92%,380px);background:#fff;border:3px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink);padding:16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;max-height:94%;overflow-y:auto;animation:pop .4s cubic-bezier(.2,1.4,.4,1)}
+.rcardx h2{font-size:26px}
+.rexp{font:600 52px/1.2 var(--font-display)}
+.lvup{background:var(--leaf);border:2.5px solid var(--ink);border-radius:12px;padding:2px 12px;font:500 15px/1.5 var(--font-display)}
+.ravs{display:flex;gap:10px;align-items:flex-end;justify-content:center}
+.ravs .av{height:150px;width:auto;animation:bob 1.6s ease-in-out infinite}
+.proj{position:absolute;inset:0;background:var(--ink);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
+.proj .digits{display:flex;gap:10px}
+.proj .digits span{width:68px;height:104px;display:grid;place-items:center;background:#fff;color:var(--ink);border-radius:14px;border:3px solid var(--coin);font:600 68px/1 var(--font-display)}
+.proj .cd{font:500 28px var(--font-display);color:var(--coin)}
+.proj .bar{width:min(80%,320px);height:10px;border-radius:99px;background:#33405f;overflow:hidden}
+.proj .bar i{display:block;height:100%;background:var(--coin)}
+
+/* entry */
+.entry{flex:1;min-height:0;overflow-y:auto;padding:0 16px 24px}
+.hero{position:relative;margin:16px 0;border:3px solid var(--ink);border-radius:22px;box-shadow:0 5px 0 var(--ink);background:linear-gradient(#b7ddff,#dff0ff);overflow:hidden;padding:18px 14px 0;text-align:center}
+.hero h1{font-size:38px;line-height:1.15}
+.hero p{margin:4px 0 8px;color:#2c3856}
+.heroav{display:flex;justify-content:center;align-items:flex-end;gap:2px;margin:0 -6px;position:relative;z-index:1}
+.heroav svg{width:25%;height:auto}
+.heroav svg:nth-child(2n){margin-bottom:8px}
+.ground{height:26px;background:#8fd3a2;border-top:3px solid var(--ink);margin:-18px -14px 0;position:relative}
+.ground::before{content:'';position:absolute;inset:0 0 auto 0;height:100%}
+.lede{display:flex;flex-direction:column;gap:8px;margin:0 0 14px;font-size:14.5px}
+.lede div{display:flex;gap:10px;align-items:flex-start}
+.lede .ic{margin-top:3px}
+
+#toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 48px);transform:translateX(-50%) translateY(-12px);z-index:50;max-width:90%;background:var(--ink);color:#fff;border-radius:12px;padding:8px 16px;font-size:14px;opacity:0;pointer-events:none;transition:.2s;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+@keyframes bob{50%{transform:translateY(-5px)}}
+@keyframes step{50%{transform:translateY(-4px) rotate(2deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{transform:translateX(var(--tx,0)) scale(1.12)}}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.seat .here{--tx:-50%}
+@media (orientation:landscape) and (max-height:500px){
+  .awning-wrap{display:none}
+  .demo{padding:3px 10px;padding-top:calc(3px + env(safe-area-inset-top));font-size:11px}
+  .top{padding:6px 14px 4px}
+  .bust{width:36px;height:36px;border-radius:10px}
+  .xpwrap{padding:0 14px 4px}
+  .xp{height:8px}
+  .xpl{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div id="view"></div><div id="layer"></div><div id="toast" role="status" aria-live="polite"></div></div>
+<script>
+(()=>{
+'use strict';
+/* ---------- constants ---------- */
+const DAY=86400000, MIN=60000;
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KEY='mq-demo-v2';
+const INK='#16213a';
+
+const CLASSES=[
+  {id:'c11',name:'ปวช.1/1',subs:['s2005','s2009','s2014']},
+  {id:'c21',name:'ปวช.2/1',subs:['s2012']},
+  {id:'c31',name:'ปวช.3/1',subs:['s2022','s2023','s2028']},
+  {id:'d49',name:'ปวส.4/9',subs:['s0004']}
+];
+const SUBJECTS={
+  s2005:{code:'20202_2005',name:'ศิลปะการขาย',color:'#ff9a8b'},
+  s2009:{code:'20202_2009',name:'การส่งเสริมการตลาด',color:'#8cc2ff'},
+  s2014:{code:'20202_2014',name:'การจัดซื้อเบื้องต้น',color:'#c9b2ff'},
+  s2012:{code:'20202_2012',name:'การคิดเชิงสร้างสรรค์ทางการตลาด',color:'#ffd166'},
+  s2022:{code:'20202_2022',name:'เทคนิคการตลาดออนไลน์',color:'#7fe3ef'},
+  s2023:{code:'20202_2023',name:'การจัดนิทรรศการทางการตลาด',color:'#ffa6d2'},
+  s2028:{code:'20202_2028',name:'โครงงานด้านการตลาด',color:'#8be3ae'},
+  s0004:{code:'30002_0004',name:'ความรู้เบื้องต้นทางธุรกิจ',color:'#c8e86f'}
+};
+const TYPES={
+  code:{label:'รหัสในคาบ',icon:'hash'},
+  submit:{label:'ส่งงาน',icon:'upload'},
+  quiz:{label:'แบบทดสอบ',icon:'help'},
+  streak:{label:'สตรีก',icon:'flame'}
+};
+const TITLES=['เด็กฝึกงาน','พนักงานขายหน้าร้าน','ผู้ช่วยการตลาด','นักการตลาด','หัวหน้าทีมการตลาด','ผู้จัดการแบรนด์','ผู้อำนวยการการตลาด','เจ้าของแบรนด์'];
+const SKINS=['#ffdbb5','#f1c27d','#d9a066','#b9763f','#7b4a2a'];
+const HAIRS=['#2b2118','#6b3f1d','#d9a93a','#c8442b','#ff7fb5','#3d6bff'];
+const SHIRTS=['#ff5d4a','#2f7df6','#2fbf71','#ffc22e','#f4f6ff','#2b3a67'];
+const DEF_EQ={hat:'hat0',face:'face0',body:'tee',hand:'hand0'};
+const ITEMS=[
+  {id:'hat0',slot:'hat',name:'ไม่ใส่หมวก',free:1,none:1},
+  {id:'cap',slot:'hat',name:'หมวกแก๊ปเซลส์'},
+  {id:'beanie',slot:'hat',name:'หมวกไหมพรมสร้างสรรค์'},
+  {id:'phones',slot:'hat',name:'หูฟังนักคอนเทนต์'},
+  {id:'crown',slot:'hat',name:'มงกุฎเจ้าของแบรนด์',lv:6},
+  {id:'face0',slot:'face',name:'ไม่ใส่',free:1,none:1},
+  {id:'glasses',slot:'face',name:'แว่นนักวิเคราะห์'},
+  {id:'shades',slot:'face',name:'แว่นกันแดดสายตลาด'},
+  {id:'stache',slot:'face',name:'หนวดเจ้าของกิจการ',lv:3},
+  {id:'tee',slot:'body',name:'เสื้อยืดนักเรียน',free:1},
+  {id:'jersey',slot:'body',name:'เสื้อทีมกีฬาสี',free:1},
+  {id:'apron',slot:'body',name:'ผ้ากันเปื้อนแม่ค้า'},
+  {id:'hoodie',slot:'body',name:'ฮู้ดดี้ครีเอเตอร์'},
+  {id:'suit',slot:'body',name:'สูทเซลส์'},
+  {id:'hand0',slot:'hand',name:'มือเปล่า',free:1,none:1},
+  {id:'mega',slot:'hand',name:'โทรโข่งโปรโมต'},
+  {id:'bag',slot:'hand',name:'ถุงช้อปปิ้ง'},
+  {id:'clip',slot:'hand',name:'คลิปบอร์ดจัดซื้อ'},
+  {id:'phone',slot:'hand',name:'มือถือขายออนไลน์'},
+  {id:'trophy',slot:'hand',name:'ถ้วยนักขายยอดเยี่ยม',lv:5}
+];
+const SLOTS=[['hat','หมวก'],['face','หน้า'],['body','เสื้อ'],['hand','ถือ'],['color','สี'],['gender','เพศ']];
+const item=id=>ITEMS.find(i=>i.id===id);
+
+const QUIZ={
+  s2005:[
+    {q:'ในโมเดล AIDA ตัวอักษร D ย่อมาจากข้อใด',o:['Desire (ความต้องการ)','Decision (การตัดสินใจ)','Delivery (การจัดส่ง)'],a:0,e:'AIDA คือ Attention, Interest, Desire, Action ได้แก่ ดึงดูดความสนใจ สร้างความสนใจ กระตุ้นความต้องการ แล้วชวนให้ลงมือซื้อ'},
+    {q:'ลูกค้าบอกว่า “แพงไป” นักขายควรทำอะไรก่อน',o:['ลดราคาทันที','ถามเหตุผลและอธิบายคุณค่าของสินค้า','บอกลูกค้าว่าไม่แพงหรอก'],a:1,e:'การถามเพื่อเข้าใจความกังวลของลูกค้า แล้วเชื่อมกับคุณค่าที่ลูกค้าจะได้รับ ช่วยปิดการขายได้ดีกว่าการลดราคาทันที'},
+    {q:'คำถามปลายเปิดช่วยการขายอย่างไร',o:['ช่วยให้จบการสนทนาเร็วขึ้น','ทำให้ลูกค้าตอบแค่ “ใช่” หรือ “ไม่ใช่”','ทำให้ลูกค้าเล่าความต้องการได้มากขึ้น'],a:2,e:'คำถามปลายเปิด เช่น “ปกติใช้งานแบบไหนคะ” ทำให้ได้ข้อมูลความต้องการที่ละเอียดกว่า'}
+  ],
+  s2009:[
+    {q:'ข้อใดจัดเป็นการส่งเสริมการขาย (Sales Promotion)',o:['ซื้อ 1 แถม 1 ในสัปดาห์เปิดร้าน','การถ่ายทำโฆษณาโทรทัศน์','การแถลงข่าวเปิดตัวสินค้า'],a:0,e:'การส่งเสริมการขายเป็นการกระตุ้นให้ซื้อในระยะสั้น เช่น ลด แลก แจก แถม'},
+    {q:'ร้านจัดงานแถลงข่าวเปิดตัวสินค้าใหม่ จัดเป็นเครื่องมือใด',o:['การตลาดทางตรง','การขายโดยพนักงานขาย','การประชาสัมพันธ์ (PR)'],a:2,e:'งานแถลงข่าวเป็นกิจกรรมประชาสัมพันธ์ เพื่อสร้างภาพลักษณ์และความรับรู้ต่อสาธารณะ'},
+    {q:'ข้อใดเป็นการตลาดทางตรง (Direct Marketing)',o:['ป้ายโฆษณาริมถนน','ส่งข้อความโปรโมชันถึงลูกค้าโดยตรงผ่าน LINE OA','ลงโฆษณาในหนังสือพิมพ์'],a:1,e:'การตลาดทางตรงสื่อสารถึงลูกค้าเป้าหมายแต่ละรายโดยตรง และวัดผลตอบกลับได้'}
+  ],
+  s2014:[
+    {q:'ขั้นตอนแรกของกระบวนการจัดซื้อคือข้อใด',o:['การเปรียบเทียบราคา','การรับรู้ความต้องการและทำใบขอซื้อ','การตรวจรับสินค้า'],a:1,e:'การจัดซื้อเริ่มจากรู้ว่าต้องใช้อะไร จำนวนเท่าไร แล้วทำใบขอซื้อ จากนั้นจึงหาผู้ขายและเปรียบเทียบราคา'},
+    {q:'เอกสารที่ฝ่ายจัดซื้อออกให้ผู้ขายเพื่อยืนยันการสั่งซื้อคือข้อใด',o:['ใบสั่งซื้อ (Purchase Order)','ใบเสร็จรับเงิน','ใบกำกับภาษีของผู้ขาย'],a:0,e:'ใบสั่งซื้อ (PO) ระบุรายการ จำนวน ราคา และเงื่อนไข เป็นหลักฐานที่ผู้ซื้อออกให้ผู้ขาย'},
+    {q:'การเลือกผู้ขายควรพิจารณาเรื่องใดบ้าง',o:['ราคาถูกที่สุดเท่านั้น','ผู้ขายที่รู้จักส่วนตัว','คุณภาพ ราคา การส่งมอบ และบริการหลังการขาย'],a:2,e:'ผู้ขายที่ดีต้องดูหลายด้านรวมกัน ไม่ใช่แค่ราคา'}
+  ],
+  s2022:[
+    {q:'SEO ย่อมาจากข้อใด',o:['Search Engine Optimization','Social Engagement Order','Sales Email Outreach'],a:0,e:'SEO คือการปรับเว็บไซต์ให้ติดอันดับในผลการค้นหาตามธรรมชาติ'},
+    {q:'CTA ในโพสต์ขายสินค้าคือข้อใด',o:['รูปสินค้าที่สวยที่สุด','ข้อความชวนให้ลูกค้าลงมือทำ เช่น “สั่งซื้อวันนี้”','จำนวนผู้ติดตามเพจ'],a:1,e:'CTA (Call to Action) คือข้อความที่บอกลูกค้าว่าต้องทำอะไรต่อ'},
+    {q:'ข้อใดใช้วัด Engagement บนโซเชียลมีเดีย',o:['จำนวนสินค้าในสต็อก','ต้นทุนวัตถุดิบ','ไลก์ คอมเมนต์ แชร์'],a:2,e:'Engagement คือการมีส่วนร่วมของผู้ติดตามกับโพสต์ เช่น ไลก์ คอมเมนต์ แชร์ และบันทึก'}
+  ],
+  s0004:[
+    {q:'ธุรกิจที่มีเจ้าของคนเดียวและรับผิดชอบหนี้สินไม่จำกัด คือข้อใด',o:['บริษัทจำกัด','กิจการเจ้าของคนเดียว','ห้างหุ้นส่วนจำกัด'],a:1,e:'กิจการเจ้าของคนเดียวตั้งง่าย แต่เจ้าของรับผิดชอบหนี้สินทั้งหมดด้วยทรัพย์สินส่วนตัว'},
+    {q:'ข้อใดเป็นต้นทุนคงที่ของร้านค้า',o:['ค่าเช่าร้านรายเดือน','ค่าวัตถุดิบตามจำนวนที่ขาย','ค่าบรรจุภัณฑ์ต่อชิ้น'],a:0,e:'ต้นทุนคงที่ไม่เปลี่ยนตามยอดขายในช่วงหนึ่ง เช่น ค่าเช่า ส่วนค่าวัตถุดิบและบรรจุภัณฑ์เป็นต้นทุนผันแปร'},
+    {q:'งบกำไรขาดทุนแสดงข้อมูลใด',o:['ทรัพย์สินและหนี้สิน ณ วันใดวันหนึ่ง','รายได้ ค่าใช้จ่าย และผลกำไรหรือขาดทุนในช่วงเวลาหนึ่ง','เงินสดที่เหลือในลิ้นชัก'],a:1,e:'งบกำไรขาดทุนสรุปผลการดำเนินงานตลอดช่วงเวลาหนึ่ง ส่วนทรัพย์สินและหนี้สินอยู่ในงบแสดงฐานะการเงิน'}
+  ]
+};
+/* ---------- icons ---------- */
+const ICONS={
+  flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  shirt:'<path d="M8 3L3 6l2 4 3-1v11h8V9l3 1 2-4-5-3c-1 2-2.5 3-4 3S9 5 8 3z"/>',
+  ticket:'<path d="M3 8h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z"/><path d="M14 8v12" stroke-dasharray="2 2.5"/>',
+  trophy:'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8"/>',
+  inbox:'<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14c3 0 4.5 2 4.5 5"/>',
+  school:'<path d="M3 10l9-6 9 6"/><path d="M5 10v10h14V10M10 20v-5h4v5"/>',
+  hash:'<path d="M9 3L7 21M17 3l-2 18M4 9h17M3 15h17"/>',
+  upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5"/>',
+  flame:'<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  up:'<path d="M12 19V5M6 11l6-6 6 6"/>',
+  tv:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  seat:'<path d="M7 4v9h10v-3M7 13v7M17 13v7M5 13h14"/>',
+  door:'<path d="M6 21V4h10v17M4 21h16"/><circle cx="13" cy="13" r=".8" fill="currentColor"/>',
+  map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>'
+};
+const ic=(n,s=22)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
+
+/* ---------- blocky avatar ---------- */
+const K=`stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
+function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;r=Math.round(r*(1-f));g=Math.round(g*(1-f));b=Math.round(b*(1-f));return '#'+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1)}
+const rect=(x,y,w,h,fill,rx=3)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" ${K}/>`;
+const legsD=()=>rect(44,118,26,56,'#3b4f86')+rect(70,118,26,56,'#3b4f86')+rect(42,170,28,13,'#fff',5)+rect(70,170,28,13,'#fff',5);
+const headD=c=>rect(48,16,44,44,c.skin,10);
+const hairShortD=c=>`<path d="M48 32V27Q48 16 59 16H81Q92 16 92 27V32Q81 26 70 28Q59 26 48 32Z" fill="${c.hair}" ${K}/>`;
+const hairLongD=c=>hairShortD(c)+`<path d="M46 30V52Q46 61 51 67L59 60V33Z" fill="${c.hair}" ${K}/><path d="M94 30V52Q94 61 89 67L81 60V33Z" fill="${c.hair}" ${K}/>`;
+const hairD=c=>c.gender==='f'?hairLongD(c):hairShortD(c);
+const faceBase=()=>`<circle cx="61" cy="41" r="3.2" fill="${INK}"/><circle cx="79" cy="41" r="3.2" fill="${INK}"/><path d="M63 51Q70 57 77 51" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><ellipse cx="55" cy="49" rx="3.5" ry="2.2" fill="#ff8a7a" opacity=".5"/><ellipse cx="85" cy="49" rx="3.5" ry="2.2" fill="#ff8a7a" opacity=".5"/>`;
+function bodyParts(id,c){
+  const sh=c.shirt,sk=c.skin,dk=shade(sh,.2);
+  const skinArms=rect(24,62,16,56,sk)+rect(100,62,16,56,sk);
+  const short=rect(24,62,16,22,sh)+rect(100,62,16,22,sh);
+  const trunk=f=>rect(42,60,56,60,f,5);
+  let back='',arms=skinArms+short,torso=trunk(sh);
+  if(id==='jersey'){torso+=`<rect x="42" y="82" width="56" height="9" fill="#fff" ${K}/><text x="70" y="115" text-anchor="middle" font-family="Mitr,sans-serif" font-size="22" font-weight="600" fill="#fff" stroke="${INK}" stroke-width="1.2">7</text>`}
+  else if(id==='apron'){torso+=`<path d="M52 62H88V118H52Z" fill="#ff9f43" ${K}/><rect x="58" y="98" width="24" height="12" rx="3" fill="#e4801f" ${K}/>`}
+  else if(id==='hoodie'){back=`<path d="M40 62Q70 80 100 62L96 48Q70 62 44 48Z" fill="${dk}" ${K}/>`;arms=rect(24,62,16,56,sh)+rect(100,62,16,56,sh)+rect(24,110,16,8,dk,2)+rect(100,110,16,8,dk,2);torso+=`<rect x="52" y="98" width="36" height="16" rx="4" fill="${dk}" ${K}/><path d="M63 62V84M77 62V84" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`}
+  else if(id==='suit'){arms=rect(24,62,16,46,'#2b3a67')+rect(100,62,16,46,'#2b3a67')+rect(24,106,16,12,sk)+rect(100,106,16,12,sk);torso=trunk('#2b3a67')+`<path d="M62 60H78L70 82Z" fill="#fff" ${K}/><path d="M68 66H72L74 90L70 98L66 90Z" fill="#ff5d4a" ${K}/><path d="M62 60L55 96M78 60L85 96" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`}
+  return {back,arms,torso};
+}
+function faceItem(id){
+  if(id==='glasses')return `<rect x="53" y="33" width="15" height="13" rx="3.5" fill="#fff" fill-opacity=".4" stroke="${INK}" stroke-width="2.5"/><rect x="72" y="33" width="15" height="13" rx="3.5" fill="#fff" fill-opacity=".4" stroke="${INK}" stroke-width="2.5"/><path d="M68 38H72" stroke="${INK}" stroke-width="2.5"/>`;
+  if(id==='shades')return `<rect x="52" y="33" width="16" height="12" rx="3" fill="${INK}"/><rect x="72" y="33" width="16" height="12" rx="3" fill="${INK}"/><path d="M68 37H72" stroke="${INK}" stroke-width="3"/><path d="M55 36l5-1M75 36l5-1" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>`;
+  if(id==='stache')return `<path d="M59 47Q64 42 70 46Q76 42 81 47Q76 50 70 48Q64 50 59 47Z" fill="#2b2118" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>`;
+  return '';
+}
+function hatItem(id){
+  if(id==='cap')return `<path d="M47 24Q47 5 70 5Q93 5 93 24Z" fill="#ff5d4a" ${K}/><rect x="43" y="21" width="54" height="9" rx="4.5" fill="#c93a2a" ${K}/><circle cx="70" cy="14" r="4.5" fill="#fff" stroke="${INK}" stroke-width="2"/>`;
+  if(id==='beanie')return `<path d="M46 27Q46 5 70 5Q94 5 94 27Z" fill="#ffc22e" ${K}/><rect x="45" y="22" width="50" height="10" rx="4" fill="#e3a008" ${K}/><path d="M58 9V22M70 5V22M82 9V22" stroke="${INK}" stroke-width="2"/><circle cx="70" cy="4" r="7" fill="#fff" ${K}/>`;
+  if(id==='phones')return `<path d="M47 36V26Q47 6 70 6Q93 6 93 26V36" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/><path d="M47 36V26Q47 6 70 6Q93 6 93 26V36" fill="none" stroke="#7fe3ef" stroke-width="4" stroke-linecap="round"/><rect x="41" y="30" width="11" height="20" rx="4" fill="#ff5d4a" ${K}/><rect x="88" y="30" width="11" height="20" rx="4" fill="#ff5d4a" ${K}/>`;
+  if(id==='crown')return `<path d="M49 20L51 3L61 12L70 0L79 12L89 3L91 20Z" fill="#ffc22e" ${K}/><rect x="49" y="17" width="42" height="8" fill="#e3a008" ${K}/><circle cx="70" cy="21" r="2.4" fill="#ff5d4a"/><circle cx="58" cy="21" r="2" fill="#2f7df6"/><circle cx="82" cy="21" r="2" fill="#2fbf71"/>`;
+  return '';
+}
+function handItem(id){
+  if(id==='mega')return `<rect x="102" y="106" width="14" height="12" rx="3" fill="#ff5d4a" ${K}/><path d="M116 106L142 92V126L116 118Z" fill="#ffc22e" ${K}/><path d="M142 92V126" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>`;
+  if(id==='bag')return `<path d="M14 122Q21 104 28 122" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><rect x="6" y="120" width="30" height="36" rx="3" fill="#ffc22e" ${K}/><circle cx="21" cy="138" r="7" fill="#fff" stroke="${INK}" stroke-width="2"/><text x="21" y="142" text-anchor="middle" font-family="Mitr,sans-serif" font-size="10" fill="${INK}">฿</text>`;
+  if(id==='clip')return `<rect x="104" y="94" width="26" height="36" rx="3" fill="#e9c98a" ${K}/><rect x="111" y="89" width="12" height="9" rx="2" fill="#9aa4bf" ${K}/><path d="M109 108H125M109 114H125M109 120H118" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`;
+  if(id==='phone')return `<rect x="106" y="90" width="18" height="32" rx="4" fill="${INK}"/><rect x="109" y="94" width="12" height="22" rx="2" fill="#7fe3ef"/><path d="M115 109L111.5 105.5A2.3 2.3 0 0 1 115 102.8A2.3 2.3 0 0 1 118.500 105.500Z" fill="#ff5d4a"/>`;
+  if(id==='trophy')return `<path d="M108 92H126V104Q126 116 117 116Q108 116 108 104Z" fill="#ffc22e" ${K}/><path d="M108 96H102Q102 106 109 108M126 96H132Q132 106 125 108" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><rect x="113" y="116" width="8" height="6" fill="#e3a008" ${K}/><rect x="109" y="122" width="16" height="6" rx="2" fill="${INK}"/>`;
+  return '';
+}
+function avG(eq,c){
+  const b=bodyParts(eq.body,c);
+  return `<ellipse cx="70" cy="186" rx="38" ry="5" fill="${INK}" opacity=".16"/>`+b.back+legsD()+b.arms+b.torso+headD(c)+faceBase()+faceItem(eq.face)+hairD(c)+hatItem(eq.hat)+handItem(eq.hand);
+}
+function av(eq,c,o){
+  o=o||{};
+  return `<svg class="av ${o.cls||''}" viewBox="${o.vb||'-5 -6 150 204'}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(o.label||'ตัวละคร')}">${avG(eq||DEF_EQ,c)}</svg>`;
+}
+const BUST='28 -6 84 76';
+function thumb(it,c){
+  if(it.none)return `<span class="nothumb">${ic('x',28)}</span>`;
+  let vb,g;
+  if(it.slot==='hat'){vb='36 -6 68 66';g=headD(c)+faceBase()+hairD(c)+hatItem(it.id)}
+  else if(it.slot==='face'){vb='42 12 56 52';g=headD(c)+faceBase()+faceItem(it.id)+hairD(c)}
+  else if(it.slot==='body'){const b=bodyParts(it.id,c);vb='14 46 112 80';g=b.back+b.arms+b.torso}
+  else {const b=bodyParts('tee',c);vb='-5 56 150 104';g=b.arms+b.torso+handItem(it.id)}
+  return `<svg viewBox="${vb}" aria-hidden="true">${g}</svg>`;
+}
+function poster(seed){
+  const r=rng(seed),cols=['#ff5d4a','#2f7df6','#ffc22e','#2fbf71','#ff9ccf','#7fe3ef'];
+  const p=()=>cols[Math.floor(r()*cols.length)];
+  const bg=p();let fg=p();if(fg===bg)fg='#fff';
+  return `<svg viewBox="0 0 120 80" aria-label="ตัวอย่างงานที่ส่ง" role="img"><rect width="120" height="80" fill="${bg}"/><circle cx="${30+r()*20}" cy="${30+r()*14}" r="${18+r()*8}" fill="${fg}" stroke="${INK}" stroke-width="2.5"/><rect x="${60+r()*10}" y="${14+r()*10}" width="${34+r()*12}" height="${16+r()*10}" rx="4" fill="#fff" stroke="${INK}" stroke-width="2.5"/><path d="M12 62H70M12 70H52" stroke="${INK}" stroke-width="4" stroke-linecap="round"/></svg>`;
+}
+/* ---------- state ---------- */
+let S=null;
+const UI={qs:'todo',sub:'all',slot:'hat',lb:'all',ifilter:'all',tc:'c11',qtc:'all',viewKey:'',walking:false,edit:false,swapFrom:null,qview:'map'};
+let MAPPOS={cls:null,x:0,z:11,ry:0};
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&o.v===2&&o.students)return o}}catch(e){}return null}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const cls=id=>CLASSES.find(c=>c.id===id);
+const clsOfSub=sub=>CLASSES.find(c=>c.subs.includes(sub));
+const stu=id=>S.students.find(s=>s.id===id);
+const quest=id=>S.quests.find(q=>q.id===id);
+const meS=()=>stu(S.meId);
+const myQuests=cid=>{const c=cls(cid);return S.quests.filter(q=>c.subs.includes(q.sub))};
+const nid=p=>p+(S.n++);
+function eod(off){const d=new Date();d.setHours(23,59,0,0);return d.getTime()+off*DAY}
+
+/* derived */
+const approved=sid=>S.subs.filter(x=>x.sid===sid&&x.status==='approved');
+const expOf=sid=>approved(sid).reduce((a,x)=>a+(x.exp||0),0);
+const spentOf=sid=>S.redeems.filter(r=>r.sid===sid).reduce((a,r)=>a+r.price,0);
+const weekExp=(sid,w)=>approved(sid).filter(x=>{const k=Math.floor((Date.now()-x.at)/(7*DAY));return k===w}).reduce((a,x)=>a+(x.exp||0),0);
+const levelOf=e=>Math.floor(Math.sqrt(Math.max(0,e)/25))+1;
+const lvB=l=>[25*(l-1)*(l-1),25*l*l];
+const titleOf=l=>TITLES[Math.min(l,8)-1];
+function streakOf(sid){
+  const w=new Set();
+  approved(sid).filter(x=>!x.bonus).forEach(x=>w.add(Math.floor((Date.now()-x.at)/(7*DAY))));
+  let k=w.has(0)?0:1,n=0;while(w.has(k)){n++;k++}return n;
+}
+function owned(sid){
+  const lv=levelOf(expOf(sid)),done=new Set(approved(sid).map(x=>x.qid));
+  return ITEMS.filter(it=>it.free||(it.lv&&lv>=it.lv)||S.quests.some(q=>q.unlock===it.id&&done.has(q.id))).map(i=>i.id);
+}
+function status(sid,q){
+  const subs=S.subs.filter(x=>x.sid===sid&&x.qid===q.id).sort((a,b)=>b.at-a.at);
+  if(!subs.length)return{k:'todo'};
+  const a=subs.find(x=>x.status==='approved');
+  if(a)return{k:'done',sub:a};
+  const l=subs[0];
+  return{k:l.status==='pending'?'pending':'revise',sub:l};
+}
+function ensurePlan(cid){
+  const list=S.students.filter(s=>s.cls===cid).sort((a,b)=>a.id==='me'?1:b.id==='me'?-1:a.name.localeCompare(b.name,'th'));
+  let p=S.plan[cid];
+  if(!p||p.length!==16)p=S.plan[cid]=Array(16).fill(null);
+  p.forEach((sid,i)=>{if(sid&&!list.some(s=>s.id===sid))p[i]=null});
+  list.forEach(s=>{if(!p.includes(s.id)){const i=p.indexOf(null);if(i>=0)p[i]=s.id}});
+  return p;
+}
+function live(cid){
+  const s=S.sess[cid];if(!s)return null;
+  if(s.status==='open'&&Date.now()>s.tOpen+s.mins*MIN)return Object.assign({},s,{status:'ended',timeup:true});
+  return s;
+}
+const roomOpen=cid=>{const s=live(cid);return !!s&&(s.status==='checkin'||s.status==='open')};
+
+/* ---------- seed ---------- */
+const CHK='ดูรหัส 4 หลักที่ครูฉายหน้าห้อง แล้วพิมพ์ยืนยันว่าอยู่ในคาบ รหัสหมดอายุใน 10 นาที';
+const STK='ส่งงานให้ผ่านอย่างน้อยสัปดาห์ละ 1 ชิ้น ติดต่อกัน 3 สัปดาห์ แล้วกดรับโบนัสได้ทันที';
+const QUIZD='ตอบ 3 ข้อ ผ่านเมื่อตอบถูกอย่างน้อย 2 ข้อ ทำซ้ำได้ไม่จำกัด และอ่านเฉลยทุกข้อ';
+const QSEED=[
+  ['s2005','เช็กอินคาบศิลปะการขาย','code',10,0,null,CHK],
+  ['s2005','ฝึกเปิดการขาย 30 วินาที','submit',40,-9,null,'เลือกสินค้า 1 ชิ้น เขียนสคริปต์ทักทายและเสนอขายตามโครง AIDA ยาวประมาณ 30 วินาที แล้วพิมพ์สคริปต์หรือแนบรูปกระดาษที่เขียน'],
+  ['s2005','ควิซ AIDA และการเปิดการขาย','quiz',30,2,'cap',QUIZD],
+  ['s2005','รับมือลูกค้าที่บอกว่า “แพงไป”','submit',50,6,'suit','เขียนบทสนทนาสั้นๆ 5–6 บรรทัดระหว่างนักขายกับลูกค้า ให้นักขายถามเหตุผลก่อน แล้วอธิบายคุณค่าของสินค้า'],
+  ['s2005','สตรีก 3 สัปดาห์ ส่งงานต่อเนื่อง','streak',60,30,null,STK],
+  ['s2009','เช็กอินคาบส่งเสริมการตลาด','code',10,1,null,CHK],
+  ['s2009','สำรวจโฆษณา 3 ชิ้นที่เจอวันนี้','submit',30,-12,null,'ถ่ายรูปหรือจดโฆษณา 3 ชิ้น บอกว่าแต่ละชิ้นใช้เครื่องมือส่งเสริมการตลาดแบบใด และกลุ่มเป้าหมายคือใคร'],
+  ['s2009','ควิซเครื่องมือส่งเสริมการตลาด','quiz',30,-4,'glasses',QUIZD],
+  ['s2009','ออกแบบโปรโมชันให้ร้านค้าในโรงเรียน','submit',60,5,'mega','เลือกร้านในโรงเรียน 1 ร้าน ออกแบบโปรโมชันที่กระตุ้นยอดขาย เช่น ซื้อ 1 แถม 1 หรือแต้มสะสม บอกเงื่อนไขและเหตุผลว่าทำไมจึงได้ผล'],
+  ['s2014','เช็กอินคาบจัดซื้อเบื้องต้น','code',10,2,null,CHK],
+  ['s2014','ควิซขั้นตอนการจัดซื้อ','quiz',30,-7,null,QUIZD],
+  ['s2014','เปรียบเทียบผู้ขาย 3 ราย','submit',50,4,'clip','เลือกสินค้า 1 อย่าง เปรียบเทียบผู้ขาย 3 ราย ด้านราคา คุณภาพ การส่งมอบ และบริการ แล้วสรุปว่าจะเลือกรายไหน เพราะอะไร'],
+  ['s2012','เช็กอินคาบคิดสร้างสรรค์','code',10,1,null,CHK],
+  ['s2012','ตั้งชื่อแบรนด์จากคำศัพท์สุ่ม','submit',30,-17,null,'จับคำศัพท์สุ่ม 2 คำ แล้วตั้งชื่อแบรนด์ขนมหรือเครื่องดื่มจากคำนั้น พร้อมเหตุผล 1 บรรทัด'],
+  ['s2012','ระดมสมอง 10 ไอเดียแคมเปญ','submit',40,-10,null,'เลือกสินค้า 1 ชนิด คิดไอเดียแคมเปญให้ได้ 10 ข้อภายใน 10 นาที ยิ่งแปลกยิ่งดี แล้วส่งรายการไอเดีย'],
+  ['s2012','เสนอสโลแกนใหม่ให้ร้านค้าในตลาด','submit',30,-3,null,'เลือกร้านที่รู้จัก คิดสโลแกนสั้นๆ 3 แบบ แล้วบอกว่าชอบแบบไหนที่สุด'],
+  ['s2012','Mood board แบรนด์ของฉัน','submit',60,6,'beanie','สร้างแบรนด์สมมติ 1 แบรนด์ แล้วทำ Mood board ที่มีสี ฟอนต์ ภาพ และคำที่บอกบุคลิกของแบรนด์ ส่งเป็นรูปภาพ'],
+  ['s2012','แคมเปญจากของใกล้ตัว: ปากกา 1 ด้าม','submit',40,10,null,'ทำให้ปากกา 1 ด้ามน่าซื้อ คิดกลุ่มลูกค้า จุดขาย และสโลแกนหนึ่งประโยค'],
+  ['s2012','สตรีก 3 สัปดาห์ ส่งไอเดียต่อเนื่อง','streak',50,30,'hoodie',STK],
+  ['s2022','เช็กอินคาบการตลาดออนไลน์','code',10,0,null,CHK],
+  ['s2022','เขียนแคปชันขายสินค้า + CTA','submit',40,-6,null,'เขียนแคปชันโพสต์ขายสินค้า 1 ชิ้น ให้มีจุดเด่นของสินค้าและ CTA ที่ชวนลงมือทำ ยาวไม่เกิน 5 บรรทัด'],
+  ['s2022','ควิซ SEO และ Engagement','quiz',30,3,'phones',QUIZD],
+  ['s2022','โพสต์ทดลองขายบนเพจจำลอง','submit',70,9,'phone','ทำโพสต์ขายสินค้า 1 โพสต์บนเพจจำลอง มีรูป แคปชัน แฮชแท็ก และ CTA แล้วส่งภาพหน้าจอ'],
+  ['s2023','เช็กอินคาบนิทรรศการ','code',10,1,null,CHK],
+  ['s2023','สำรวจบูธตัวอย่าง 3 แบบ','submit',30,-8,null,'ดูภาพบูธนิทรรศการ 3 แบบ แล้วเปรียบเทียบจุดดึงดูดสายตา การจัดผังทางเดิน และการสื่อสารสินค้า'],
+  ['s2023','ผังบูธนิทรรศการ','submit',60,5,'apron','วาดผังบูธขนาด 3×3 เมตร ระบุจุดต้อนรับ จุดโชว์สินค้า ทางเข้า-ออก แล้วส่งรูปผัง'],
+  ['s2028','เช็กอินคาบโครงงาน','code',10,0,null,CHK],
+  ['s2028','เสนอหัวข้อโครงงาน','submit',50,-14,null,'เสนอหัวข้อโครงงานการตลาดของกลุ่ม พร้อมกลุ่มเป้าหมายและเหตุผลที่เลือก'],
+  ['s2028','ความคืบหน้าโครงงานรอบที่ 1','submit',80,6,'bag','รายงานสิ่งที่ทำไปแล้ว สิ่งที่จะทำต่อ และปัญหาที่ติดอยู่ แนบรูปงานระหว่างทำ'],
+  ['s2028','สตรีก 3 สัปดาห์ โครงงาน','streak',60,30,null,STK],
+  ['s0004','เช็กอินคาบความรู้เบื้องต้นทางธุรกิจ','code',10,3,null,CHK],
+  ['s0004','สำรวจร้านค้าชุมชนและประเภทกิจการ','submit',30,-24,null,'เดินดูร้านค้าใกล้บ้าน 3 ร้าน แล้วบอกว่าแต่ละร้านเป็นกิจการแบบใด'],
+  ['s0004','แนะนำธุรกิจที่รู้จัก','submit',30,-18,null,'เล่าให้ฟังว่าธุรกิจที่รู้จัก 1 แห่งขายอะไร ให้ใคร และทำไมลูกค้าถึงมาซื้อ'],
+  ['s0004','สรุปงบกำไรขาดทุนร้านตัวอย่าง','submit',50,-11,null,'จากข้อมูลรายได้และค่าใช้จ่ายที่แจกในคาบ จัดทำงบกำไรขาดทุนอย่างง่าย และบอกว่าร้านกำไรหรือขาดทุน'],
+  ['s0004','ควิซประเภทธุรกิจและต้นทุน','quiz',30,-5,'shades',QUIZD],
+  ['s0004','วิเคราะห์ธุรกิจใกล้บ้าน 1 ร้าน','submit',60,7,'suit','เลือกธุรกิจใกล้บ้าน 1 ร้าน ระบุประเภทกิจการ สินค้าหรือบริการ ลูกค้าหลัก และต้นทุนคงที่ที่น่าจะมี'],
+  ['s0004','SWOT ธุรกิจที่อยากเปิด','submit',40,10,null,'เลือกธุรกิจที่อยากเปิด วิเคราะห์จุดแข็ง จุดอ่อน โอกาส และอุปสรรค อย่างละ 2 ข้อ']
+];
+const NAMES={
+  c11:['ข้าวปั้น','น้ำฟ้า','ต้นกล้า','มายด์','เจเจ','ภูมิ','แพรว','ฟิล์ม','กัปตัน','โบนัส','พลอย','นนท์','ครีม','ปอนด์'],
+  c21:['ไอซ์','ออมสิน','เมย์','ก้อง','บีม','นุ่น','อาร์ม','ตะวัน','ใบเตย','ปีใหม่','แจม'],
+  c31:['พิม','เกม','ฟ้าใส','ธันวา','มิ้นท์','กานต์','ไบรท์','ซี','หนูนา','เอส','ปั้น','ภัทร'],
+  d49:['ฟ้า','นัท','แอม','ตั้ม','เนย','วิน','ฝน','ป๊อป']
+};
+const NOTES=['ทำเสร็จแล้วค่ะ แนบรูปงานตามที่ครูสั่ง','ส่งงานครับ ใช้โครงตามที่เรียนในคาบ','ลองทำเพิ่มอีก 1 แบบด้วยค่ะ อยากให้ครูช่วยดูจุดที่ต้องปรับ','ทำกับเพื่อนในกลุ่มค่ะ ช่วยกันคิดสามคน','ส่งงานครับ ถ้าตรงไหนไม่ชัดเจนบอกได้เลยนะครับ','ทำตามตัวอย่างในใบงาน และเพิ่มความคิดเห็นของหนูต่อท้ายค่ะ'];
+
+function seed(){
+  const r=rng(1208),now=Date.now();
+  const pick=a=>a[Math.floor(r()*a.length)];
+  S={v:2,role:null,meId:null,tab:'quests',ttab:'inbox',n:1,quests:[],subs:[],students:[],rewards:[],redeems:[],codes:{},events:[],set:{all:true,week:true,imp:true},plan:{},seated:{},sess:{}};
+  QSEED.forEach(a=>S.quests.push({id:nid('q'),sub:a[0],title:a[1],type:a[2],exp:a[3],due:eod(a[4]),unlock:a[5],desc:a[6],need:a[2]==='streak'?3:0}));
+  CLASSES.forEach(c=>NAMES[c.id].forEach(nm=>S.students.push({id:nid('s'),name:nm,cls:c.id,col:{skin:pick(SKINS),hair:pick(HAIRS),shirt:pick(SHIRTS),gender:pick(['m','f'])},equip:Object.assign({},DEF_EQ),dil:.3+.65*r()})));
+  S.students.forEach(st=>{
+    myQuests(st.cls).forEach(q=>{
+      if(q.type==='streak')return;
+      const past=q.due<now;
+      let p=st.dil*(q.type==='code'?1:q.type==='quiz'?.92:.95);
+      if(!past)p*=q.type==='code'?.7:.55;
+      if(r()>p)return;
+      const at=past?q.due-(1+r()*5)*DAY:now-r()*2.5*DAY;
+      const sub={id:nid('x'),sid:st.id,qid:q.id,status:'approved',exp:q.exp,sent:at,at:at,text:''};
+      if(q.type==='submit'){
+        sub.text=pick(NOTES);
+        if(r()<.6)sub.poster=1+Math.floor(r()*9999);
+        if(r()<(past?.08:.6)){sub.status='pending';sub.exp=0}
+      }
+      S.subs.push(sub);
+    });
+  });
+  S.students.forEach(st=>{
+    const own=owned(st.id).map(item);
+    ['hat','face','body','hand'].forEach(sl=>{
+      const opts=own.filter(i=>i.slot===sl&&!i.none);
+      if(opts.length&&r()<.7)st.equip[sl]=pick(opts).id;
+    });
+    delete st.dil;
+  });
+  S.rewards=[
+    {id:nid('r'),name:'เลือกเพลงเปิดก่อนเรียน 1 คาบ',desc:'เลือกเพลงที่เปิดในห้องก่อนเริ่มเรียน',price:40,limit:3},
+    {id:nid('r'),name:'ขนมจากครู 1 ชิ้น',desc:'รับขนมจากครูหลังเลิกคาบ',price:60,limit:5},
+    {id:nid('r'),name:'เป็นผู้นำกิจกรรมต้นคาบ',desc:'นำเกมหรือกิจกรรมอุ่นเครื่อง 5 นาที',price:80,limit:2},
+    {id:nid('r'),name:'เลือกที่นั่ง 1 สัปดาห์',desc:'ย้ายที่นั่งในผังห้องได้ 1 สัปดาห์',price:120,limit:2},
+    {id:nid('r'),name:'ยกเว้นงานย่อย 1 ชิ้น',desc:'ได้คะแนนงานย่อยเต็มโดยไม่ต้องส่ง',price:250,limit:1},
+    {id:nid('r'),name:'คะแนนพิเศษ +2',desc:'เพิ่มคะแนนเก็บของวิชาที่เลือก',price:400,limit:1}
+  ];
+  const c11=S.students.filter(s=>s.cls==='c11').sort((a,b)=>expOf(b.id)-expOf(a.id));
+  [[0,0,'requested'],[1,1,'requested'],[2,0,'given']].forEach(([si,ri,stt])=>{
+    const s=c11[si],rw=S.rewards[ri];
+    if(s&&expOf(s.id)-spentOf(s.id)>=rw.price)S.redeems.push({id:nid('d'),sid:s.id,rid:rw.id,price:rw.price,at:now-(si+1)*3600000,status:stt,code:'RW-'+String(1000+Math.floor(r()*9000))});
+  });
+  CLASSES.forEach(c=>{
+    ensurePlan(c.id);
+    S.sess[c.id]={id:nid('e'),kind:'exam',title:'สอบกลางภาค ภาคเรียนที่ 2/2569',sub:c.subs[0],link:'https://example.com/exam-demo',mins:60,status:'idle'};
+  });
+  return S;
+}
+function createMe(name,cid,gender){
+  if(S.meId){
+    S.subs=S.subs.filter(x=>x.sid!==S.meId);
+    S.redeems=S.redeems.filter(x=>x.sid!==S.meId);
+    S.students=S.students.filter(s=>s.id!==S.meId);
+    Object.keys(S.plan).forEach(k=>{S.plan[k]=S.plan[k].map(v=>v===S.meId?null:v)});
+    Object.keys(S.seated).forEach(k=>{delete S.seated[k][S.meId]});
+  }
+  const me={id:'me',name:name||'ผู้เล่น',cls:cid,col:{skin:SKINS[1],hair:HAIRS[1],shirt:SHIRTS[1],gender:gender==='f'?'f':'m'},equip:Object.assign({},DEF_EQ)};
+  S.students.push(me);S.meId='me';
+  const now=Date.now(),offs=[-16,-9,-2];
+  myQuests(cid).filter(q=>q.due<now&&q.type!=='streak'&&q.type!=='code'&&!q.unlock).sort((a,b)=>a.due-b.due).slice(0,3).forEach((q,i)=>{
+    const at=now+offs[i]*DAY;
+    S.subs.push({id:nid('x'),sid:'me',qid:q.id,status:'approved',exp:q.exp,sent:at,at:at,text:NOTES[i]});
+  });
+  const p=ensurePlan(cid),want=6,cur=p.indexOf('me');
+  if(cur!==want){const t=p[want];p[want]='me';p[cur]=t}
+  S.events=[];
+}
+/* ---------- helpers ---------- */
+const fmtD=ms=>new Date(ms).toLocaleDateString('th-TH',{day:'numeric',month:'short'});
+const fmtT=ms=>new Date(ms).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+const ymd=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+function ago(ms){const m=Math.floor((Date.now()-ms)/MIN);if(m<2)return'เมื่อสักครู่';if(m<60)return m+' นาทีที่แล้ว';const h=Math.floor(m/60);if(h<24)return h+' ชม.ก่อน';return Math.floor(h/24)+' วันก่อน'}
+function dueText(q){
+  if(q.type==='streak')return'ตลอดเทอม';
+  const now=Date.now(),sd=new Date(now).toDateString()===new Date(q.due).toDateString();
+  if(sd)return'ส่งภายในวันนี้';
+  if(q.due<now)return'เลยกำหนด '+fmtD(q.due);
+  const d=Math.ceil((q.due-now)/DAY);
+  return d===1?'ส่งภายในพรุ่งนี้':'ส่งภายใน '+fmtD(q.due);
+}
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2400)}
+function commit(){save();render()}
+function openLayer(html){const l=$('#layer');l.innerHTML=html;const sh=$('.sheet',l);if(sh)sh.focus()}
+function closeLayer(){$('#layer').innerHTML='';stopTick()}
+function sheet(html){openLayer(`<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="grab"></div>${html}</div></div>`)}
+function empty(t,d,btn){return `<div class="card empty-s"><h3>${esc(t)}</h3><p class="muted">${esc(d)}</p>${btn||''}</div>`}
+function readImg(file,cb){
+  const fr=new FileReader();
+  fr.onload=()=>{const im=new Image();im.onload=()=>{const m=360,sc=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*sc));c.height=Math.max(1,Math.round(im.height*sc));c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.7))};im.onerror=()=>cb(null);im.src=fr.result};
+  fr.onerror=()=>cb(null);fr.readAsDataURL(file);
+}
+function subThumb(x){
+  if(x.img&&String(x.img).startsWith('data:image/'))return `<div class="sthumb"><img src="${x.img}" alt="รูปงานที่แนบ"></div>`;
+  if(x.poster)return `<div class="sthumb">${poster(x.poster)}</div>`;
+  return '';
+}
+
+/* ---------- awarding ---------- */
+function approveSub(sub,opt){
+  opt=opt||{};
+  const q=quest(sub.qid);if(!q||sub.status==='approved')return;
+  const sid=sub.sid,before={own:owned(sid),lv:levelOf(expOf(sid))};
+  sub.status='approved';sub.exp=q.exp;sub.at=Date.now();
+  if(opt.auto)sub.auto=true;if(opt.bonus)sub.bonus=true;
+  const after={own:owned(sid),lv:levelOf(expOf(sid))};
+  if(sid===S.meId)S.events.push({qid:q.id,exp:q.exp,items:after.own.filter(x=>!before.own.includes(x)),lv:after.lv>before.lv?[before.lv,after.lv]:null});
+}
+
+/* ---------- shells ---------- */
+function demoBar(){
+  return `<div class="demo"><span class="dtag">เดโม</span><div class="seg" role="group" aria-label="สลับบทบาท"><button data-act="role" data-v="student" aria-pressed="${S.role==='student'}">นักเรียน</button><button data-act="role" data-v="teacher" aria-pressed="${S.role==='teacher'}">ครู</button></div><button class="dreset" data-act="reset">รีเซ็ตข้อมูล</button></div>`;
+}
+const AWN='<div class="awning-wrap"><div class="awning"></div></div>';
+function navHTML(tabs,cur,act,badges){
+  return `<nav aria-label="เมนูหลัก">${tabs.map(t=>`<button data-act="${act}" data-v="${t[0]}" ${t[0]===cur?'aria-current="page"':''}><span class="nb">${ic(t[2],22)}</span>${t[1]}${badges&&badges[t[0]]?`<span class="badge ${badges[t[0]]===true?'dot':''}">${badges[t[0]]===true?'':badges[t[0]]}</span>`:''}</button>`).join('')}</nav>`;
+}
+function render(){
+  const v=$('#view'),pm=$('#main');
+  const key=S.role+':'+(S.role==='teacher'?S.ttab:S.tab);
+  const keep=(UI.viewKey===key&&pm)?pm.scrollTop:0;UI.viewKey=key;
+  let html;
+  if(!S.role||(S.role==='student'&&!S.meId))html=viewEntry();
+  else if(S.role==='student')html=studentShell();
+  else html=teacherShell();
+  v.innerHTML=html;
+  const m=$('#main');if(m)m.scrollTop=keep;
+  if(S.role==='student'&&S.meId&&S.tab==='quests'&&UI.qview!=='list')initMap3D(meS());
+  else disposeMap3D();
+  if(S.role==='student'&&S.meId&&S.events.length&&!$('#layer').firstChild)showReveal();
+  startTickIfNeeded();
+}
+
+/* ---------- entry ---------- */
+function viewEntry(){
+  const H=[
+    [{hat:'cap',face:'glasses',body:'tee',hand:'mega'},{skin:SKINS[1],hair:HAIRS[0],shirt:SHIRTS[0],gender:'f'}],
+    [{hat:'phones',face:'face0',body:'hoodie',hand:'phone'},{skin:SKINS[0],hair:HAIRS[4],shirt:SHIRTS[1]}],
+    [{hat:'hat0',face:'shades',body:'suit',hand:'clip'},{skin:SKINS[2],hair:HAIRS[0],shirt:SHIRTS[5],gender:'f'}],
+    [{hat:'crown',face:'stache',body:'apron',hand:'bag'},{skin:SKINS[3],hair:HAIRS[1],shirt:SHIRTS[4]}]
+  ];
+  return `${S.role?demoBar():''}${AWN}<div class="entry">
+    <div class="hero"><h1>Marketing Quest</h1><p>ห้องเรียนการตลาดที่เก็บ EXP ได้ทุกคาบ</p>
+      <div class="heroav">${H.map(h=>av(h[0],h[1],{label:'ตัวละครตัวอย่าง'})).join('')}</div><div class="ground"></div></div>
+    <div class="lede">
+      <div>${ic('flag',20)}<span>ทำเควสต์ในแต่ละวิชา ส่งงานตรงเวลา แล้วรับ EXP</span></div>
+      <div>${ic('shirt',20)}<span>ปลดล็อกชุดใหม่ให้ตัวละคร แลกรางวัลที่ครูตั้งไว้</span></div>
+      <div>${ic('school',20)}<span>ช่วงสอบ ให้พาตัวละครไปนั่งที่ก่อน แล้วลิงก์ข้อสอบจะปรากฏ</span></div>
+    </div>
+    <div class="card stack">
+      <h3>เข้าเดโมเป็นนักเรียน</h3>
+      <div class="fld"><label for="nick">ชื่อเล่น</label><input id="nick" type="text" maxlength="14" placeholder="เช่น ข้าวปั้น" autocomplete="off"></div>
+      <div class="fld"><span class="lab">เพศตัวละคร</span><div class="typepick"><button type="button" data-act="gpick" data-v="m" class="on">ชาย</button><button type="button" data-act="gpick" data-v="f">หญิง</button></div><input id="g-in" type="hidden" value="m"></div>
+      <div class="fld"><label for="cls">ห้องเรียน</label><select id="cls">${CLASSES.map(c=>`<option value="${c.id}">${c.name}: ${c.subs.map(s=>SUBJECTS[s].name).join(', ')}</option>`).join('')}</select></div>
+      <button class="btn pri block" data-act="enter-student">เริ่มเล่น</button>
+    </div>
+    <div style="height:12px"></div>
+    <button class="btn block" data-act="enter-teacher">เข้าเดโมเป็นครู</button>
+    <p class="hint" style="margin-top:14px;text-align:center">ต้นแบบสำหรับดูหน้าตาและขั้นตอน ข้อมูลทั้งหมดเป็นตัวอย่าง และเก็บไว้ในเครื่องนี้เท่านั้น</p>
+  </div>`;
+}
+
+/* ---------- student ---------- */
+const STABS=[['quests','เควสต์','flag'],['room','ห้องเรียน','school'],['wardrobe','แต่งตัว','shirt'],['rewards','รางวัล','ticket'],['board','อันดับ','trophy']];
+function studentShell(){
+  const me=meS();
+  const exp=expOf(me.id),lv=levelOf(exp),[lo,hi]=lvB(lv),pct=Math.min(100,Math.max(0,(exp-lo)/(hi-lo)*100)),bal=exp-spentOf(me.id);
+  const seated=!!(S.seated[me.cls]||{})[me.id];
+  const badges={};
+  if(roomOpen(me.cls)&&!seated)badges.room=true;
+  const todo=myQuests(me.cls).filter(q=>{const k=status(me.id,q).k;return k==='todo'||k==='revise'}).length;
+  if(todo)badges.quests=todo;
+  let body='';
+  if(S.tab==='quests')body=questsTab(me);
+  else if(S.tab==='room')body=viewRoom(me);
+  else if(S.tab==='wardrobe')body=viewWardrobe(me);
+  else if(S.tab==='rewards')body=viewRewards(me);
+  else body=viewBoard(me);
+  return `${demoBar()}${AWN}
+  <div class="top"><div class="bust">${av(me.equip,me.col,{vb:BUST,label:me.name})}</div>
+    <div class="who"><b>${esc(me.name)}</b><span>Lv ${lv} · ${titleOf(lv)} · ${esc(cls(me.cls).name)}</span></div>
+    <div class="wallet"><span class="wal" aria-label="EXP คงเหลือ ${bal}"><i class="coin"></i>${bal}</span><small>EXP ที่ใช้ได้</small></div></div>
+  <div class="xpwrap"><div class="xp" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="ความคืบหน้าสู่เลเวลถัดไป"><i style="width:${pct}%"></i></div><div class="xpl"><span>EXP สะสม ${exp}</span><span>อีก ${hi-exp} ถึง Lv ${lv+1}</span></div></div>
+  <main id="main">${body}</main>${navHTML(STABS,S.tab,'tab',badges)}`;
+}
+function stChip(st){
+  if(st.k==='done')return `<span class="chip leaf">${ic('check',13)}ผ่านแล้ว</span>`;
+  if(st.k==='pending')return `<span class="chip coin-bg">${ic('clock',13)}รอครูตรวจ</span>`;
+  if(st.k==='revise')return `<span class="chip coral">ส่งกลับแก้</span>`;
+  return `<span class="chip">เริ่มเลย</span>`;
+}
+function questCard(q,st){
+  const sb=SUBJECTS[q.sub],t=TYPES[q.type],it=q.unlock&&item(q.unlock);
+  const late=q.type!=='streak'&&q.due<Date.now()&&(st.k==='todo'||st.k==='revise');
+  return `<button class="qcard" data-act="quest" data-id="${q.id}" style="--sc:${sb.color}"><span class="qband"></span>
+    <span class="qmain"><span class="qtitle">${esc(q.title)}</span>
+      <span class="qmeta"><span class="chip sub">${esc(sb.name)}</span><span class="chip">${ic(t.icon,13)}${t.label}</span><span class="due ${late?'late':''}">${dueText(q)}</span></span>
+      ${it?`<span class="qunlock">${ic(st.k==='done'?'check':'lock',13)}${st.k==='done'?'ปลดล็อกแล้ว':'ปลดล็อก'} ${esc(it.name)}</span>`:''}</span>
+    <span class="qside"><span class="tag">+${q.exp}<small>EXP</small></span>${stChip(st)}</span></button>`;
+}
+function viewQuests(me){
+  const c=cls(me.cls),rows=myQuests(me.cls).map(q=>({q,st:status(me.id,q)}));
+  const cnt={todo:0,pending:0,done:0};
+  rows.forEach(r=>cnt[r.st.k==='revise'?'todo':r.st.k]++);
+  const f=UI.qs,sf=UI.sub;
+  let list=rows.filter(r=>(f==='all'||(f==='todo'?(r.st.k==='todo'||r.st.k==='revise'):r.st.k===f))&&(sf==='all'||r.q.sub===sf));
+  list.sort((a,b)=>f==='done'?b.q.due-a.q.due:a.q.due-b.q.due);
+  const sk=streakOf(me.id);
+  let out=`<div class="streakbar">${sk?`<span class="chip coin-bg">${ic('flame',14)}สตรีก ${sk} สัปดาห์</span>`:''}<span class="muted" style="font-size:13px">${esc(c.name)} · ${c.subs.length} วิชา</span></div>
+  <div class="seg2" role="group" aria-label="กรองสถานะ">${[['todo','ต้องทำ'],['pending','รอตรวจ'],['done','ผ่านแล้ว'],['all','ทั้งหมด']].map(([k,l])=>`<button data-act="qs" data-v="${k}" aria-pressed="${f===k}">${l}${k==='all'?'':' '+cnt[k]}</button>`).join('')}</div>`;
+  if(c.subs.length>1)out+=`<div class="chips"><button data-act="qsub" data-v="all" aria-pressed="${sf==='all'}">ทุกวิชา</button>${c.subs.map(s=>`<button data-act="qsub" data-v="${s}" aria-pressed="${sf===s}"><i style="--sc:${SUBJECTS[s].color}"></i>${esc(SUBJECTS[s].name)}</button>`).join('')}</div>`;
+  if(!list.length){
+    out+=f==='todo'?empty('ทำครบทุกเควสต์แล้ว','เก่งมาก ลองไปแลกรางวัลหรือแต่งตัวละครได้เลย','<button class="btn pri" data-act="tab" data-v="rewards">ไปร้านรางวัล</button>'):empty('ยังไม่มีรายการ','เมื่อมีเควสต์ในหมวดนี้ จะแสดงที่นี่');
+    return out;
+  }
+  if(sf==='all'&&c.subs.length>1){
+    c.subs.forEach(s=>{const g=list.filter(r=>r.q.sub===s);if(!g.length)return;const sb=SUBJECTS[s];
+      out+=`<h3 class="grp"><i style="--sc:${sb.color}"></i>${esc(sb.name)}<small>${sb.code}</small></h3>`+g.map(r=>questCard(r.q,r.st)).join('')});
+  }else out+=list.map(r=>questCard(r.q,r.st)).join('');
+  return out;
+}
+function islandAngles(n){
+  if(n<=1)return[180];
+  const half=20*(n-1),start=180-half,step=(2*half)/(n-1);
+  return Array.from({length:n},(_,i)=>start+i*step);
+}
+function islandLayout3D(n){
+  const HUB_R=10,ISL_R=10,GAP=9,D=HUB_R+GAP+ISL_R;
+  return islandAngles(n).map(deg=>{
+    const rad=deg*Math.PI/180;
+    return{
+      x:Math.sin(rad)*D,z:Math.cos(rad)*D,r:ISL_R,
+      bridge:{x1:Math.sin(rad)*HUB_R,z1:Math.cos(rad)*HUB_R,x2:Math.sin(rad)*(D-ISL_R),z2:Math.cos(rad)*(D-ISL_R),w:3.2}
+    };
+  });
+}
+function makeIslandMesh3D(x,z,r,topColor){
+  const g=new THREE.Group();
+  const top=new THREE.Mesh(new THREE.CylinderGeometry(r,r+1.6,2.6,20),new THREE.MeshLambertMaterial({color:topColor||0x7fd38c}));
+  top.position.y=-1.3;g.add(top);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(r+1.8,r+1.8,.35,20),new THREE.MeshLambertMaterial({color:0xe3d2a0}));
+  rim.position.y=-.2;g.add(rim);
+  g.position.set(x,0,z);
+  return g;
+}
+function makeBridge3D(br){
+  const dx=br.x2-br.x1,dz=br.z2-br.z1,len=Math.hypot(dx,dz),ang=Math.atan2(dx,dz);
+  const g=new THREE.Group();
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(br.w,.3,len+1),new THREE.MeshLambertMaterial({color:0xb9824f}));
+  deck.position.y=-.05;g.add(deck);
+  const railMat=new THREE.MeshLambertMaterial({color:0x8a5a34});
+  [-1,1].forEach(side=>{
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(.12,.55,len+1),railMat);
+    rail.position.set(side*br.w/2,.28,0);g.add(rail);
+  });
+  g.position.set((br.x1+br.x2)/2,0,(br.z1+br.z2)/2);
+  g.rotation.y=ang;
+  return g;
+}
+function makeMonument3D(){
+  const g=new THREE.Group();
+  const base1=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.5,.5,16),new THREE.MeshLambertMaterial({color:0xcfd3dc}));base1.position.y=.25;g.add(base1);
+  const base2=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.9,.5,16),new THREE.MeshLambertMaterial({color:0xb9bdc8}));base2.position.y=.75;g.add(base2);
+  const slab=new THREE.Mesh(new THREE.BoxGeometry(1.5,2.4,.5),new THREE.MeshLambertMaterial({color:0xd99aa8}));slab.position.y=2.1;g.add(slab);
+  return g;
+}
+function makeBuilding3D(color){
+  const dk=new THREE.Color(color).multiplyScalar(.75);
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(6,4,6),new THREE.MeshLambertMaterial({color}));
+  body.position.y=2;
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(4.6,2.6,4),new THREE.MeshLambertMaterial({color:dk}));
+  roof.position.y=5.3;roof.rotation.y=Math.PI/4;
+  const door=new THREE.Mesh(new THREE.BoxGeometry(1.5,2.3,.12),new THREE.MeshLambertMaterial({color:0x5a3a22}));
+  door.position.set(0,1.15,3.06);
+  const winL=new THREE.Mesh(new THREE.BoxGeometry(1,1,.1),new THREE.MeshLambertMaterial({color:0xeaf6ff}));
+  winL.position.set(-2,2.4,3.06);
+  const winR=winL.clone();winR.position.x=2;
+  g.add(body,roof,door,winL,winR);
+  return g;
+}
+function limbGroup(w,h,d,mat,x,y,name){
+  const grp=new THREE.Group();grp.position.set(x,y,0);grp.name=name;
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.y=-h/2;
+  grp.add(m);
+  return grp;
+}
+function addHat3D(g,hatId){
+  if(!hatId||hatId==='hat0')return;
+  const y=2.68;
+  if(hatId==='cap'){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(.9,.3,.9),new THREE.MeshLambertMaterial({color:0xff5d4a}));m.position.y=y;g.add(m);
+    const bill=new THREE.Mesh(new THREE.BoxGeometry(.5,.08,.4),new THREE.MeshLambertMaterial({color:0xc93a2a}));bill.position.set(0,y-.1,.6);g.add(bill);
+  }else if(hatId==='beanie'){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(.95,.4,.95),new THREE.MeshLambertMaterial({color:0xffc22e}));m.position.y=y+.05;g.add(m);
+  }else if(hatId==='phones'){
+    const band=new THREE.Mesh(new THREE.BoxGeometry(.3,.12,.95),new THREE.MeshLambertMaterial({color:0x16213a}));band.position.y=y+.25;g.add(band);
+    const ea=new THREE.Mesh(new THREE.BoxGeometry(.2,.3,.2),new THREE.MeshLambertMaterial({color:0xff5d4a}));ea.position.set(-.55,y,0);g.add(ea);
+    const eb=ea.clone();eb.position.x=.55;g.add(eb);
+  }else if(hatId==='crown'){
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.55,.35,5),new THREE.MeshLambertMaterial({color:0xffc22e}));m.position.y=y;g.add(m);
+  }
+}
+function makeAvatar3D(col,equip){
+  const g=new THREE.Group();
+  const skin=new THREE.MeshLambertMaterial({color:col.skin});
+  const shirt=new THREE.MeshLambertMaterial({color:col.shirt});
+  const hair=new THREE.MeshLambertMaterial({color:col.hair});
+  const pants=new THREE.MeshLambertMaterial({color:0x3b4f86});
+  const head=new THREE.Mesh(new THREE.BoxGeometry(.9,.9,.9),skin);head.position.y=2.15;
+  const hairM=new THREE.Mesh(new THREE.BoxGeometry(.95,.35,.95),hair);hairM.position.y=2.65;
+  const torso=new THREE.Mesh(new THREE.BoxGeometry(1,1.2,.6),shirt);torso.position.y=1.15;
+  const legL=limbGroup(.38,.95,.46,pants,-.26,.95,'legL');
+  const legR=limbGroup(.38,.95,.46,pants,.26,.95,'legR');
+  const armL=limbGroup(.32,1.05,.38,skin,-.68,1.68,'armL');
+  const armR=limbGroup(.32,1.05,.38,skin,.68,1.68,'armR');
+  g.add(head,hairM,torso,legL,legR,armL,armR);
+  if(col.gender==='f'){
+    const hairBack=new THREE.Mesh(new THREE.BoxGeometry(.9,1,.28),hair);
+    hairBack.position.set(0,1.95,-.44);
+    g.add(hairBack);
+  }
+  addHat3D(g,equip&&equip.hat);
+  return g;
+}
+function makeTree3D(x,z,scale){
+  const g=new THREE.Group();
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*scale,.22*scale,1.1*scale,6),new THREE.MeshLambertMaterial({color:0x8a5a34}));
+  trunk.position.y=.55*scale;
+  const leafMat=new THREE.MeshLambertMaterial({color:0x3fa85c});
+  const l1=new THREE.Mesh(new THREE.ConeGeometry(1.1*scale,1.6*scale,7),leafMat);l1.position.y=1.5*scale;
+  const l2=new THREE.Mesh(new THREE.ConeGeometry(.85*scale,1.3*scale,7),leafMat);l2.position.y=2.25*scale;
+  const l3=new THREE.Mesh(new THREE.ConeGeometry(.55*scale,1.0*scale,7),leafMat);l3.position.y=2.9*scale;
+  g.add(trunk,l1,l2,l3);
+  g.position.set(x,0,z);
+  return g;
+}
+function makeRock3D(x,z,scale){
+  const m=new THREE.Mesh(new THREE.IcosahedronGeometry(.9*scale,0),new THREE.MeshLambertMaterial({color:0x9aa0ae}));
+  m.position.set(x,.5*scale,z);
+  m.rotation.set(scale*2.1,scale*1.3,0);
+  return m;
+}
+function signTexture(text,bg){
+  const cv=document.createElement('canvas');cv.width=256;cv.height=128;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle=bg||'#f4e4c1';ctx.fillRect(0,0,256,128);
+  ctx.strokeStyle='#16213a';ctx.lineWidth=8;ctx.strokeRect(4,4,248,120);
+  ctx.fillStyle='#16213a';ctx.textAlign='center';ctx.textBaseline='middle';
+  let size=34;ctx.font=`bold ${size}px sans-serif`;
+  while(ctx.measureText(text).width>230&&size>14){size-=2;ctx.font=`bold ${size}px sans-serif`;}
+  ctx.fillText(text,128,64);
+  return new THREE.CanvasTexture(cv);
+}
+function makeSign3D(text,bg){
+  const g=new THREE.Group();
+  const postMat=new THREE.MeshLambertMaterial({color:0x8a5a34});
+  const p1=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,1.9,6),postMat);p1.position.set(-.9,.95,0);
+  const p2=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,1.9,6),postMat);p2.position.set(.9,.95,0);
+  const board=new THREE.Mesh(new THREE.BoxGeometry(2.3,1.15,.1),new THREE.MeshBasicMaterial({map:signTexture(text,bg)}));
+  board.position.y=1.65;
+  g.add(p1,p2,board);
+  return g;
+}
+function decorateSmallIsland3D(scene,isl,fx,fz){
+  const bx=-fx,bz=-fz,px=-fz,pz=fx;
+  scene.add(makeTree3D(isl.x+bx*6+px*4,isl.z+bz*6+pz*4,.85));
+  scene.add(makeTree3D(isl.x+bx*6-px*4,isl.z+bz*6-pz*4,.85));
+  scene.add(makeRock3D(isl.x+bx*4,isl.z+bz*4,.7));
+}
+let MAP3D=null;
+function disposeMap3D(){
+  if(!MAP3D)return;
+  if(MAP3D.raf)cancelAnimationFrame(MAP3D.raf);
+  if(MAP3D.ro)MAP3D.ro.disconnect();
+  try{MAP3D.renderer.dispose()}catch(e){}
+  MAP3D=null;
+}
+function initMap3D(me){
+  const holder=document.getElementById('map3dHolder');
+  if(!holder||typeof THREE==='undefined'||!me)return;
+  if(MAP3D&&MAP3D.cls===me.cls){
+    if(MAP3D.renderer.domElement.parentNode!==holder){holder.innerHTML='';holder.appendChild(MAP3D.renderer.domElement)}
+    MAP3D.resize();
+    if(!MAP3D.raf)MAP3D.raf=requestAnimationFrame(MAP3D.frame);
+    return;
+  }
+  disposeMap3D();
+  const c=cls(me.cls),subs=c.subs,layout=islandLayout3D(subs.length);
+  if(MAPPOS.cls!==me.cls)MAPPOS={cls:me.cls,x:0,z:4,ry:0};
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color(0xbfe4ff);
+  scene.fog=new THREE.Fog(0xbfe4ff,42,100);
+  const camera=new THREE.PerspectiveCamera(55,1,.1,220);
+  const renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+  holder.innerHTML='';holder.appendChild(renderer.domElement);
+  scene.add(new THREE.AmbientLight(0xffffff,.75));
+  const sun=new THREE.DirectionalLight(0xfff3d6,.85);sun.position.set(10,18,8);scene.add(sun);
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(280,280),new THREE.MeshLambertMaterial({color:0x4fa8e8}));
+  water.rotation.x=-Math.PI/2;water.position.y=-2.4;scene.add(water);
+  scene.add(makeIslandMesh3D(0,0,10,0x8fd99a));
+  scene.add(makeMonument3D());
+  [[0,-6.5,.9],[-6,-3,.7],[6,-3,.7],[-5,4,.8],[5,4,.8]].forEach(p=>scene.add(makeTree3D(p[0],p[1],p[2])));
+  scene.add(makeRock3D(3,6,.9));scene.add(makeRock3D(-3.5,5.5,.7));
+  const islands=[{x:0,z:0,r:10}],bridges=[];
+  const buildings=layout.map((isl,i)=>{
+    const s=subs[i],sb=SUBJECTS[s];
+    const d=Math.hypot(isl.x,isl.z)||1,fx=-isl.x/d,fz=-isl.z/d;
+    islands.push({x:isl.x,z:isl.z,r:isl.r});
+    bridges.push(isl.bridge);
+    scene.add(makeIslandMesh3D(isl.x,isl.z,isl.r,0x7fd38c));
+    scene.add(makeBridge3D(isl.bridge));
+    const grp=makeBuilding3D(sb.color);
+    grp.position.set(isl.x,0,isl.z);grp.rotation.y=Math.atan2(fx,fz);scene.add(grp);
+    const sign=makeSign3D(sb.name,'#fff6e4');
+    sign.position.set(isl.x+fx*5.6,0,isl.z+fz*5.6);sign.rotation.y=Math.atan2(fx,fz);scene.add(sign);
+    decorateSmallIsland3D(scene,isl,fx,fz);
+    return{sub:s,x:isl.x,z:isl.z,r:4.4,fx,fz};
+  });
+  const avatar=makeAvatar3D(me.col,me.equip);
+  avatar.position.set(MAPPOS.x,0,MAPPOS.z);avatar.rotation.y=MAPPOS.ry;
+  scene.add(avatar);
+  MAP3D={renderer,scene,camera,avatar,buildings,islands,bridges,cls:me.cls,t:0,last:0,vy:0};
+  MAP3D.resize=function(){
+    const w=holder.clientWidth,h=holder.clientHeight;if(!w||!h)return;
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  };
+  MAP3D.ro=(typeof ResizeObserver!=='undefined')?new ResizeObserver(MAP3D.resize):null;
+  if(MAP3D.ro)MAP3D.ro.observe(holder);
+  MAP3D.resize();
+  MAP3D.frame=function(ts){
+    if(!MAP3D)return;
+    const dt=Math.min(.05,(ts-(MAP3D.last||ts))/1000);MAP3D.last=ts;
+    stepJoyMove3D(dt);
+    animateWalk3D(dt);
+    MAP3D.vy=(MAP3D.vy||0)-18*dt;
+    let ny=MAP3D.avatar.position.y+MAP3D.vy*dt;
+    if(ny<=0){ny=0;MAP3D.vy=0;}
+    MAP3D.avatar.position.y=ny;
+    const a=MAP3D.avatar,camDist=9,camH=6.2;
+    camera.position.lerp(new THREE.Vector3(a.position.x,camH,a.position.z+camDist),.18);
+    camera.lookAt(a.position.x,1,a.position.z);
+    renderer.render(scene,camera);
+    checkDoorProximity3D();
+    MAP3D.raf=requestAnimationFrame(MAP3D.frame);
+  };
+  MAP3D.raf=requestAnimationFrame(MAP3D.frame);
+}
+function doJump3D(){
+  if(!MAP3D)return;
+  if(MAP3D.avatar.position.y<=.01&&(MAP3D.vy||0)<=0)MAP3D.vy=7.2;
+}
+function canStand(x,z){
+  if(!MAP3D)return true;
+  for(const isl of MAP3D.islands){if(Math.hypot(x-isl.x,z-isl.z)<=isl.r+.6)return true;}
+  for(const br of MAP3D.bridges){
+    const dx=br.x2-br.x1,dz=br.z2-br.z1,len2=dx*dx+dz*dz||1;
+    let t=((x-br.x1)*dx+(z-br.z1)*dz)/len2;t=Math.max(0,Math.min(1,t));
+    const px=br.x1+dx*t,pz=br.z1+dz*t;
+    if(Math.hypot(x-px,z-pz)<=br.w/2+.5)return true;
+  }
+  return false;
+}
+function blockedByBuilding(x,z){
+  if(!MAP3D)return false;
+  return MAP3D.buildings.some(b=>Math.abs(x-b.x)<b.r&&Math.abs(z-b.z)<b.r);
+}
+const KEYS={};
+const KEYDIR={arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]};
+document.addEventListener('keydown',e=>{
+  if(!MAP3D)return;
+  const tag=(e.target&&e.target.tagName)||'';
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')return;
+  const k=e.key.toLowerCase();
+  if(KEYDIR[k]){KEYS[k]=true;e.preventDefault();}
+  else if(e.code==='Space'){doJump3D();e.preventDefault();}
+});
+document.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(KEYDIR[k])KEYS[k]=false});
+function keyVec(){
+  let dx=0,dy=0;
+  Object.keys(KEYDIR).forEach(k=>{if(KEYS[k]){dx+=KEYDIR[k][0];dy+=KEYDIR[k][1]}});
+  const m=Math.hypot(dx,dy);
+  return m>0?{dx:dx/m,dy:dy/m}:{dx:0,dy:0};
+}
+function inputVec(){
+  const jm=Math.hypot(JOY.dx,JOY.dy);
+  if(jm>.08)return{dx:JOY.dx,dy:JOY.dy,mag:jm};
+  const kv=keyVec();
+  return{dx:kv.dx,dy:kv.dy,mag:Math.hypot(kv.dx,kv.dy)};
+}
+function stepJoyMove3D(dt){
+  if(!MAP3D)return;
+  const v=inputVec();
+  MAP3D.moving=v.mag>.08;
+  if(MAP3D.moving){
+    const len=Math.min(1,v.mag),speed=6.4;
+    const dirX=v.dx/v.mag*len,dirZ=v.dy/v.mag*len;
+    let x=MAPPOS.x,z=MAPPOS.z;
+    const nx=x+dirX*speed*dt;
+    if(canStand(nx,z)&&!blockedByBuilding(nx,z))x=nx;
+    const nz=z+dirZ*speed*dt;
+    if(canStand(x,nz)&&!blockedByBuilding(x,nz))z=nz;
+    MAPPOS.x=x;MAPPOS.z=z;
+    MAPPOS.ry=Math.atan2(dirX,dirZ);
+    MAP3D.avatar.rotation.y=MAPPOS.ry;
+  }
+  MAP3D.avatar.position.x=MAPPOS.x;MAP3D.avatar.position.z=MAPPOS.z;
+}
+function animateWalk3D(dt){
+  if(!MAP3D)return;
+  const a=MAP3D.avatar,walking=!!MAP3D.moving;
+  if(walking)MAP3D.t+=dt*8.5;
+  ['legL','legR','armL','armR'].forEach((n,idx)=>{
+    const o=a.getObjectByName(n);if(!o)return;
+    const amp=walking?.55:0,ph=MAP3D.t+(idx%2?Math.PI:0);
+    o.rotation.x=Math.sin(ph)*amp*(idx>=2?-1:1);
+  });
+}
+function checkDoorProximity3D(){
+  const box=$('#doorPrompt');if(!box||!MAP3D)return;
+  let near=null,best=999;
+  MAP3D.buildings.forEach(b=>{
+    const px=b.x+b.fx*4.6,pz=b.z+b.fz*4.6;
+    const d=Math.hypot(MAPPOS.x-px,MAPPOS.z-pz);
+    if(d<4.8&&d<best){best=d;near=b.sub;}
+  });
+  if(near){
+    const sb=SUBJECTS[near];
+    box.innerHTML=`<button class="btn pri block" data-act="enter-bldg" data-sub="${near}">${ic('door',18)} เข้า${esc(sb.name)}</button>`;
+    box.hidden=false;
+  }else{box.hidden=true;box.innerHTML='';}
+}
+function viewMap(me){
+  return `<div class="map3d"><div id="map3dHolder" class="map3dholder"><div class="maploading">กำลังโหลดแผนที่ 3 มิติ…</div></div><div class="joy" aria-hidden="true"><div class="joyknob" id="joyKnob"></div></div><button class="jumpbtn" data-act="jump3d" aria-label="กระโดด">${ic('up',26)}</button><div id="doorPrompt" class="doorprompt" hidden></div></div>
+  <p class="hint">ลากจอยสติ๊กมุมซ้ายล่างเพื่อเดินข้ามสะพานไปแต่ละเกาะะวิชา แตะปุ่มขวาล่างเพื่อกระโดด เข้าใกล้อาคารแล้วแตะปุ่ม “เข้า” เพื่อทำเควสต์</p>`;
+}
+function buildingSheet(subId){
+  const me=meS(),sb=SUBJECTS[subId];
+  const rows=S.quests.filter(q=>q.sub===subId).map(q=>({q,st:status(me.id,q)})).sort((a,b)=>a.q.due-b.q.due);
+  let out=`<div class="row" style="margin-bottom:2px"><span class="chip" style="background:${sb.color}">${sb.code}</span></div><h2>${esc(sb.name)}</h2><p class="desc">เควสต์ทั้งหมดของวิชานี้</p>`;
+  out+=rows.length?rows.map(r=>questCard(r.q,r.st)).join(''):empty('ยังไม่มีเควสต์','ครูยังไม่ได้ลงเควสต์ของวิชานี้');
+  out+=`<button class="btn block" data-act="close" style="margin-top:4px">กลับไปที่แผนที่</button>`;
+  sheet(out);
+}
+let JOY={active:false,id:null,cx:0,cy:0,max:40,dx:0,dy:0};
+function updateJoy(cx,cy){
+  let dx=cx-JOY.cx,dy=cy-JOY.cy,d=Math.hypot(dx,dy),m=JOY.max||40;
+  if(d>m){dx=dx/d*m;dy=dy/d*m}
+  JOY.dx=dx/m;JOY.dy=dy/m;
+  const k=$('#joyKnob');if(k)k.style.transform=`translate(${dx}px,${dy}px)`;
+}
+function endJoy(e){
+  if(!JOY.active||(e&&e.pointerId!==JOY.id))return;
+  JOY.active=false;JOY.dx=0;JOY.dy=0;
+  const k=$('#joyKnob');if(k)k.style.transform='translate(0,0)';
+}
+document.addEventListener('pointerdown',e=>{
+  const base=e.target.closest('.joy');if(!base)return;
+  e.preventDefault();
+  const r=base.getBoundingClientRect();
+  JOY.active=true;JOY.id=e.pointerId;JOY.cx=r.left+r.width/2;JOY.cy=r.top+r.height/2;JOY.max=r.width/2;
+  updateJoy(e.clientX,e.clientY);
+});
+document.addEventListener('pointermove',e=>{if(JOY.active&&e.pointerId===JOY.id)updateJoy(e.clientX,e.clientY)});
+document.addEventListener('pointerup',endJoy);
+document.addEventListener('pointercancel',endJoy);
+document.addEventListener('pointerdown',e=>{if(e.target.closest('.jumpbtn'))doJump3D();});
+function questsTab(me){
+  const seg=`<div class="seg2" role="group" aria-label="มุมมองเควสต์"><button data-act="qview" data-v="map" aria-pressed="${UI.qview!=='list'}">${ic('map',16)} แผนที่</button><button data-act="qview" data-v="list" aria-pressed="${UI.qview==='list'}">${ic('inbox',16)} รายการ</button></div>`;
+  return seg+(UI.qview==='list'?viewQuests(me):viewMap(me));
+}
+
+/* quest sheet */
+let QZ=null,PIMG=null;
+function itemPreview(it,me){
+  if(!it)return'';
+  const eq=Object.assign({},me.equip,{[it.slot]:it.id});
+  return `<div class="unl"><div class="bust">${av(eq,me.col,{vb:BUST})}</div><div><small class="muted">ผ่านเควสต์นี้แล้วปลดล็อก</small><b>${esc(it.name)}</b></div></div>`;
+}
+function questSheet(id){
+  const q=quest(id),me=meS();if(!q)return;
+  const st=status(me.id,q),sb=SUBJECTS[q.sub],t=TYPES[q.type],it=q.unlock&&item(q.unlock);
+  PIMG=null;QZ=null;
+  let h=`<div class="row" style="flex-wrap:wrap;gap:6px"><span class="chip" style="background:${sb.color}">${esc(sb.name)}</span><span class="chip">${ic(t.icon,13)}${t.label}</span><span class="sp"></span><span class="tag">+${q.exp}<small>EXP</small></span></div>
+  <h2>${esc(q.title)}</h2><p class="desc">${esc(q.desc)}</p><p class="due ${q.due<Date.now()&&q.type!=='streak'&&st.k!=='done'?'late':''}" style="margin-bottom:12px">${dueText(q)}</p>`;
+  if(it&&st.k!=='done')h+=itemPreview(it,me);
+  if(st.k==='done'){
+    h+=`<div class="note" style="background:#bff0d3">ผ่านแล้ว ได้ ${st.sub.exp} EXP เมื่อ ${fmtD(st.sub.at)}${it?` และปลดล็อก “${esc(it.name)}”`:''}</div>`;
+    if(st.sub.text)h+=`<div class="lab">งานที่ส่ง</div><div class="tsub"><div class="txt">${esc(st.sub.text)}</div>${subThumb(st.sub)}</div>`;
+    h+=`<button class="btn block" data-act="close">ปิด</button>`;
+  }else if(st.k==='pending'){
+    h+=`<div class="note">ส่งแล้ว ${ago(st.sub.sent)} ครูกำลังตรวจ</div><div class="tsub"><div class="txt">${esc(st.sub.text)}</div>${subThumb(st.sub)}</div><button class="btn block" data-act="close">ปิด</button>`;
+  }else if(q.type==='code'){
+    const cd=S.codes[q.id],valid=cd&&cd.exp>Date.now();
+    h+=`<div id="codeerr"></div><div class="fld"><label for="code-in">รหัส 4 หลักจากหน้าจอครู</label><div class="codein"><input id="code-in" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000"><button class="btn pri" data-act="code-submit">ยืนยัน</button></div></div>
+    <div class="note">เดโม: ${valid?`รหัสที่ครูฉายอยู่ตอนนี้คือ <b>${cd.code}</b>`:'ครูยังไม่ได้ฉายรหัส'} <button class="btn sm" style="margin-top:6px" data-act="demo-code" data-id="${q.id}">${valid?'สุ่มรหัสใหม่':'ให้ครูฉายรหัส'}</button></div>`;
+  }else if(q.type==='submit'){
+    const rv=st.k==='revise'?st.sub:null;
+    h+=(rv?`<div class="err"><b>ครูส่งกลับให้แก้:</b> ${esc(rv.note||'ลองเพิ่มรายละเอียดอีกนิด')}</div>`:'')+`<div id="suberr"></div>
+    <div class="fld"><label for="sub-text">คำตอบหรือลิงก์งาน</label><textarea id="sub-text" placeholder="พิมพ์งานของคุณ หรือวางลิงก์ที่นี่">${rv?esc(rv.text):''}</textarea></div>
+    <div class="fld"><label for="sub-file">แนบรูปงาน (ไม่บังคับ)</label><input id="sub-file" type="file" accept="image/*" data-change="file"><div id="sub-prev"></div></div>
+    <button class="btn pri block" data-act="sub-submit" data-id="${q.id}">ส่งงานให้ครู</button>`;
+  }else if(q.type==='quiz'){
+    QZ={qid:q.id,i:0,pick:null,right:0,marks:[]};
+    h+=`<div id="qbody">${quizHTML()}</div>`;
+  }else{
+    const sk=streakOf(me.id),ok=sk>=q.need;
+    h+=`<div class="lab">สัปดาห์ที่ส่งงานติดต่อกัน</div><div class="prog" style="margin:8px 0"><i style="width:${Math.min(100,sk/q.need*100)}%"></i></div><p class="muted" style="margin-bottom:12px">${Math.min(sk,q.need)} จาก ${q.need} สัปดาห์${ok?' ครบแล้ว!':' ส่งงานในสัปดาห์นี้เพื่อไปต่อ'}</p>
+    <button class="btn go block" data-act="streak-claim" data-id="${q.id}" ${ok?'':'disabled'}>รับโบนัส +${q.exp} EXP</button>`;
+  }
+  sheet(h);
+}
+function quizHTML(){
+  const q=quest(QZ.qid),bank=QUIZ[q.sub]||[];
+  if(!bank.length)return `<div class="note">วิชานี้ยังไม่มีชุดคำถามในต้นแบบ</div>`;
+  const prog=`<div class="qprog">${bank.map((_,i)=>`<i class="${QZ.marks[i]||(i===QZ.i?'on':'')}"></i>`).join('')}</div>`;
+  if(QZ.i>=bank.length){
+    const pass=QZ.right>=2;
+    return `${prog}<div class="note" style="background:${pass?'#bff0d3':'#ffd9d4'}"><b>ตอบถูก ${QZ.right} จาก ${bank.length} ข้อ</b><br>${pass?'ผ่านแล้ว! กำลังรับ EXP':'ยังไม่ผ่าน ลองใหม่ได้ทันที'}</div>${pass?'':'<button class="btn pri block" data-act="qretry">ลองใหม่</button>'}`;
+  }
+  const it=bank[QZ.i],ans=QZ.pick!=null;
+  return `${prog}<div class="lab" style="margin-bottom:8px">ข้อ ${QZ.i+1}/${bank.length}: ${esc(it.q)}</div>
+  ${it.o.map((o,i)=>`<button class="opt ${ans?(i===it.a?'ok':(i===QZ.pick?'no':'')):''}" data-act="qpick" data-i="${i}" ${ans?'disabled':''}><span class="k">${'กขค'[i]}</span><span>${esc(o)}</span></button>`).join('')}
+  ${ans?`<div class="explain"><b>${QZ.pick===it.a?'ถูกต้อง':'ยังไม่ถูก'}</b> ${esc(it.e)}</div><button class="btn pri block" data-act="qnext">${QZ.i+1>=bank.length?'ดูผล':'ข้อต่อไป'}</button>`:''}`;
+}
+
+/* reveal */
+function showReveal(){
+  const ev=S.events[0],me=meS(),q=quest(ev.qid);if(!ev||!me)return;
+  const its=ev.items.map(item).filter(Boolean);
+  const eq=Object.assign({},me.equip);its.forEach(i=>eq[i.slot]=i.id);
+  openLayer(`<div class="reveal"><div class="rays"></div><div class="rcardx" role="dialog" aria-modal="true" aria-label="ผ่านเควสต์">
+    <small class="muted">ผ่านเควสต์</small><h2>${esc(q?q.title:'เควสต์')}</h2>
+    <div class="rexp" id="rexp" data-n="${ev.exp}">+0</div><small style="margin-top:-8px">EXP</small>
+    ${ev.lv?`<div class="lvup">เลเวลอัป! ${titleOf(ev.lv[0])} → ${titleOf(ev.lv[1])}</div>`:''}
+    ${its.length?`<div class="ravs">${av(eq,me.col,{label:'ตัวละครใส่ชุดใหม่'})}</div><div><small class="muted">ปลดล็อกของใหม่</small>${its.map(i=>`<div class="chip coin-bg" style="margin:2px">${esc(i.name)}</div>`).join('')}</div>`:''}
+    <div class="row" style="width:100%;margin-top:8px">${its.length?`<button class="btn pri sp" data-act="reveal-equip">ใส่เลย</button>`:''}<button class="btn sp" data-act="reveal-close">${its.length?'ไว้ก่อน':'เยี่ยม!'}</button></div></div></div>`);
+  const el=$('#rexp');
+  if(reduceMotion){el.textContent='+'+ev.exp;return}
+  const t0=performance.now();
+  (function f(t){const k=Math.min(1,(t-t0)/800);el.textContent='+'+Math.round(ev.exp*(1-Math.pow(1-k,3)));if(k<1&&document.body.contains(el))requestAnimationFrame(f)})(t0);
+}
+
+/* wardrobe */
+function lockText(it,me){
+  const qs=myQuests(me.cls).filter(q=>q.unlock===it.id);
+  if(qs.length)return 'เควสต์: '+qs[0].title;
+  if(it.lv)return 'ถึงเลเวล '+it.lv;
+  return 'เควสต์ของวิชาอื่น';
+}
+function viewWardrobe(me){
+  const own=owned(me.id),slot=UI.slot,lv=levelOf(expOf(me.id));
+  let out=`<div class="stage">${av(me.equip,me.col,{label:me.name})}<div class="plate">${esc(me.name)} · Lv ${lv}</div></div>
+  <div class="chips">${SLOTS.map(s=>`<button data-act="slot" data-v="${s[0]}" aria-pressed="${slot===s[0]}">${s[1]}</button>`).join('')}</div>`;
+  if(slot==='color'){
+    const row=(k,lab,arr)=>`<div class="lab" style="margin-bottom:8px">${lab}</div><div class="sw">${arr.map(c=>`<button style="--c:${c}" data-act="color" data-k="${k}" data-v="${c}" aria-pressed="${me.col[k]===c}" aria-label="${lab} ${c}"></button>`).join('')}</div>`;
+    return out+row('skin','สีผิว',SKINS)+row('hair','สีผม',HAIRS)+row('shirt','สีเสื้อ',SHIRTS);
+  }
+  if(slot==='gender'){
+    const g=me.col.gender==='f'?'f':'m';
+    return out+`<div class="lab" style="margin-bottom:8px">เพศของตัวละคร</div><div class="row" style="gap:12px">
+      <button class="item ${g!=='f'?'on':''}" style="flex:1" data-act="gender" data-v="m" aria-pressed="${g!=='f'}"><span class="ith">${av(me.equip,Object.assign({},me.col,{gender:'m'}),{vb:BUST})}</span><b>ชาย</b></button>
+      <button class="item ${g==='f'?'on':''}" style="flex:1" data-act="gender" data-v="f" aria-pressed="${g==='f'}"><span class="ith">${av(me.equip,Object.assign({},me.col,{gender:'f'}),{vb:BUST})}</span><b>หญิง</b></button>
+    </div>`;
+  }
+  const mine=ITEMS.filter(i=>i.slot===slot);
+  out+=`<div class="igrid">${mine.map(it=>{
+    const has=own.includes(it.id),on=me.equip[slot]===it.id;
+    return `<button class="item ${on?'on':''} ${has?'':'lock'}" data-act="${has?'equip':'locked'}" data-id="${it.id}" aria-label="${esc(it.name)}${has?'':' (ยังล็อก)'}"><span class="ith">${thumb(it,me.col)}</span><b>${esc(it.name)}</b><small>${has?(on?'ใส่อยู่':(it.none||it.free?'ใช้ได้เลย':'ปลดล็อกแล้ว')):esc(lockText(it,me))}</small>${has?'':`<span class="lk">${ic('lock',14)}</span>`}</button>`}).join('')}</div>`;
+  return out;
+}
+function lockedSheet(id){
+  const it=item(id),me=meS();
+  const qs=myQuests(me.cls).filter(q=>q.unlock===it.id);
+  const eq=Object.assign({},me.equip,{[it.slot]:it.id});
+  let h=`<h2>${esc(it.name)}</h2><div class="unl"><div class="bust">${av(eq,me.col,{vb:BUST})}</div><div><small class="muted">ตัวอย่างเมื่อสวมใส่</small><b>${ic('lock',14)} ยังล็อกอยู่</b></div></div>`;
+  if(qs.length)h+=`<p class="desc">ผ่านเควสต์ใดเควสต์หนึ่งเพื่อปลดล็อก</p>`+qs.map(q=>`<button class="trow" data-act="quest" data-id="${q.id}"><b>${esc(q.title)}</b><span class="muted" style="font-size:13px">${esc(SUBJECTS[q.sub].name)} · +${q.exp} EXP</span></button>`).join('');
+  else if(it.lv){const e=expOf(me.id),need=25*(it.lv-1)*(it.lv-1);h+=`<p class="desc">ปลดล็อกเมื่อถึงเลเวล ${it.lv} (${titleOf(it.lv)}) ต้องมี EXP สะสม ${need} ตอนนี้มี ${e}</p><div class="prog"><i style="width:${Math.min(100,e/need*100)}%"></i></div>`;}
+  else h+=`<p class="desc">ปลดล็อกจากเควสต์ของวิชาอื่น</p>`;
+  sheet(h+'<div style="height:10px"></div><button class="btn block" data-act="close">ปิด</button>');
+}
+
+/* rewards */
+function viewRewards(me){
+  const bal=expOf(me.id)-spentOf(me.id);
+  const mine=S.redeems.filter(r=>r.sid===me.id).sort((a,b)=>b.at-a.at);
+  let out=`<div class="card wbig"><div><small>EXP ที่ใช้แลกได้</small><div class="n">${bal}</div></div><i class="coin" style="width:44px;height:44px"></i></div>
+  <p class="muted" style="margin:-4px 0 12px;font-size:13px">รางวัลทั้งหมดครูเป็นคนตั้งเอง แลกแล้ว EXP สะสมและอันดับของคุณไม่ลดลง</p>`;
+  out+=S.rewards.map(r=>{
+    const used=mine.filter(x=>x.rid===r.id).length,full=r.limit>0&&used>=r.limit,can=bal>=r.price&&!full;
+    return `<div class="card rcard"><div><h3>${esc(r.name)}</h3><p class="muted" style="font-size:13px">${esc(r.desc)}${r.limit>0?` · แลกแล้ว ${used}/${r.limit}`:''}</p></div><span class="tag">${r.price}<small>EXP</small></span>
+    <div class="bar" aria-hidden="true"><i style="width:${Math.min(100,bal/r.price*100)}%"></i></div>
+    <button class="btn ${can?'pri':''} block" style="grid-column:1/-1" data-act="redeem" data-id="${r.id}" ${can?'':'disabled'}>${full?'แลกครบสิทธิ์แล้ว':can?'แลกรางวัล':`ขาดอีก ${r.price-bal} EXP`}</button></div>`}).join('')||empty('ครูยังไม่ได้ตั้งรางวัล','รอครูเพิ่มรางวัลก่อนนะ');
+  if(mine.length)out+=`<h3 style="margin:18px 0 10px">ใบแลกรางวัลของฉัน</h3>`+mine.map(x=>{const r=S.rewards.find(r=>r.id===x.rid);return `<button class="trow" data-act="ticket" data-id="${x.id}"><div class="row"><b class="sp">${esc(r?r.name:'รางวัล')}</b>${x.status==='given'?`<span class="chip leaf">${ic('check',13)}รับแล้ว</span>`:'<span class="chip coin-bg">รอรับจากครู</span>'}</div><span class="muted" style="font-size:13px">${x.code} · ใช้ ${x.price} EXP · ${ago(x.at)}</span></button>`}).join('');
+  return out;
+}
+function ticketSheet(x){
+  const r=S.rewards.find(r=>r.id===x.rid);
+  sheet(`<h2>ใบแลกรางวัล</h2><div class="ticket"><small class="muted">แสดงหน้าจอนี้ให้ครู</small><h3 style="font-size:22px;margin-top:4px">${esc(r?r.name:'รางวัล')}</h3><div class="code">${x.code}</div></div>
+  <p class="muted" style="margin-bottom:12px">${esc(meS().name)} · ใช้ ${x.price} EXP · ${x.status==='given'?'ครูมอบแล้ว':'รอครูมอบ'}</p><button class="btn block" data-act="close">ปิด</button>`);
+}
+
+/* leaderboard */
+function board(cid,mode){
+  return S.students.filter(s=>s.cls===cid).map(s=>({s,v:mode==='all'?expOf(s.id):mode==='week'?weekExp(s.id,0):weekExp(s.id,0)-weekExp(s.id,1)})).sort((a,b)=>b.v-a.v||a.s.name.localeCompare(b.s.name,'th'));
+}
+const LBL={all:'ทั้งเทอม',week:'สัปดาห์นี้',imp:'ก้าวหน้าสุด'};
+function viewBoard(me){
+  const on=['all','week','imp'].filter(k=>S.set[k]);
+  if(!on.length)return empty('ครูปิดกระดานคะแนนไว้ก่อน','ตอนนี้ยังไม่แสดงอันดับ ทำเควสต์ต่อไปเพื่อสะสม EXP นะ');
+  if(!on.includes(UI.lb))UI.lb=on[0];
+  let rows=board(me.cls,UI.lb);
+  if(UI.lb==='imp')rows=rows.filter(r=>r.v>0);
+  const myRank=rows.findIndex(r=>r.s.id===me.id)+1;
+  const val=v=>UI.lb==='all'?v+' EXP':(v>0?'+'+v:v);
+  const bu=s=>av(s.equip,s.col,{vb:BUST,label:s.name});
+  let out=`<div class="seg2" role="group" aria-label="เลือกกระดาน">${on.map(k=>`<button data-act="lb" data-v="${k}" aria-pressed="${UI.lb===k}">${LBL[k]}</button>`).join('')}</div>
+  <p class="muted" style="font-size:13px;margin-bottom:6px">${esc(cls(me.cls).name)} · ${myRank?`อันดับของคุณ ที่ ${myRank}`:'ยังไม่มีชื่อในกระดานนี้ ลองส่งงานสัปดาห์นี้ดูนะ'}${UI.lb==='imp'?' · เทียบ 7 วันล่าสุดกับ 7 วันก่อนหน้า':''}</p>`;
+  if(!rows.length)return out+empty('ยังไม่มีข้อมูล','เมื่อมีคนส่งงานเพิ่ม กระดานจะอัปเดต');
+  const top=rows.slice(0,3);
+  if(top.length>=3){
+    out+=`<div class="pod">${[1,0,2].map(i=>{const r=top[i];return `<div class="pcol p${i+1}"><div class="pav">${bu(r.s)}</div><b>${esc(r.s.name)}</b><small>${val(r.v)}</small><div class="pblock">${i+1}</div></div>`}).join('')}</div>`;
+  }
+  out+=rows.slice(top.length>=3?3:0).map((r,j)=>{const i=j+(top.length>=3?3:0);return `<div class="lrow ${r.s.id===me.id?'me':''}"><span class="rk">${i+1}</span><span class="lav">${bu(r.s)}</span><span class="ln"><b>${esc(r.s.name)}${r.s.id===me.id?' (คุณ)':''}</b><small class="muted">Lv ${levelOf(expOf(r.s.id))} · ${titleOf(levelOf(expOf(r.s.id)))}</small></span><span class="lv">${val(r.v)}</span></div>`}).join('');
+  return out;
+}
+
+/* ---------- classroom (shared) ---------- */
+function seatLabel(i){return `แถว ${Math.floor(i/4)+1} ที่ ${i%4+1}`}
+function roomScene(cid,mode){
+  const plan=ensurePlan(cid),seated=S.seated[cid]||{},s=live(cid),c=cls(cid),open=roomOpen(cid);
+  let cells='';
+  plan.forEach((sid,i)=>{
+    const st=sid?stu(sid):null,sat=!!(st&&seated[sid]),mine=!!(st&&mode==='student'&&st.id===S.meId),walking=UI.walking&&mine;
+    cells+=`<button class="seat ${st?'':'empty'} ${sat&&!walking?'sat':''} ${mine?'mine':''} ${mode==='teacher'&&UI.swapFrom===i?'pick':''}" data-act="${mode==='student'?'seat':'tseat'}" data-i="${i}" aria-label="${seatLabel(i)} ${st?esc(st.name)+(sat?' นั่งแล้ว':' ยังไม่นั่ง'):'ว่าง'}">
+      <span class="chair"></span><span class="sav">${sat&&!walking?av(st.equip,st.col,{vb:'22 -6 96 104',label:st.name}):''}</span>
+      <span class="desk"><span class="nm">${st?esc(st.name):''}</span></span>
+      ${mine&&!sat&&!walking?`<span class="here">${open?'นั่งที่นี่':'ที่ของคุณ'}</span>`:''}</button>`;
+  });
+  return `<div class="room" data-cid="${cid}"><div class="wall"><div class="wb"><b>${esc(c.name)}</b><span>${esc(s?s.title:'ห้องเรียน')}</span></div><div class="tdesk">โต๊ะครู</div></div><div class="floor">${cells}</div><div class="door">ประตู</div></div>
+  <div class="legend"><span><i style="background:#bff0d3"></i>นั่งแล้ว</span><span><i style="background:#e8c48a"></i>ยังไม่นั่ง</span>${mode==='student'?'<span><i style="background:#fff3c4"></i>ที่ของคุณ</span>':''}<span class="muted">แถว 1 อยู่หน้าห้อง</span></div>`;
+}
+function stepsHTML(s,seated){
+  const st=s?s.status:'idle';
+  const a=st==='checkin'||st==='open'||st==='ended';
+  const stepA=a?'done':'on';
+  const stepB=seated?'done':(a?'on':'');
+  const stepC=(st==='open'||st==='ended')&&seated?(st==='open'?'on':'done'):'';
+  const word=s&&s.kind==='class'?'เริ่มคาบ':'เริ่มสอบ';
+  return `<div class="steps"><span class="${stepA}"><i>1</i>ครูเปิดห้อง</span><hr><span class="${stepB}"><i>2</i>นั่งที่</span><hr><span class="${stepC}"><i>3</i>${word}</span></div>`;
+}
+function fmtCd(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,p=n=>String(n).padStart(2,'0');return (h?h+':':'')+p(m)+':'+p(x)}
+function viewRoom(me){
+  const s=live(me.cls),seated=!!(S.seated[me.cls]||{})[me.id],plan=ensurePlan(me.cls),mi=plan.indexOf(me.id);
+  const kind=s&&s.kind==='class'?'คาบเรียน':'ข้อสอบ';
+  let card='';
+  if(!s||s.status==='idle'){
+    card=`<h3>ยังไม่มีคาบที่เปิดอยู่</h3><p class="muted">เมื่อครูเปิดห้อง จะมีจุดแจ้งเตือนที่แท็บนี้ แล้วคุณพาตัวละครไปนั่งที่ประจำได้</p>`;
+  }else if(s.status==='ended'){
+    card=`<h3>${esc(s.title)}</h3><p class="muted">${s.timeup?'หมดเวลา':'ครูปิด'}${kind}แล้ว ลิงก์ถูกซ่อนเรียบร้อย</p>`;
+  }else if(!seated){
+    card=`<div class="row"><h3 class="sp">${esc(s.title)}</h3><span class="chip coin-bg">${s.status==='open'?'เริ่มแล้ว':'เปิดห้องแล้ว'}</span></div><p class="muted" style="margin:4px 0 10px">${s.status==='open'?`${kind}เริ่มแล้ว นั่งที่ก่อนจึงจะ${s.kind==='exam'?'เห็นลิงก์ข้อสอบ':'เช็กอินเข้าคาบ'}`:'พาตัวละครไปนั่งที่ประจำของคุณให้เรียบร้อย'} (${seatLabel(mi)})</p><button class="btn pri block" data-act="gosit" ${UI.walking?'disabled':''}>${ic('seat',20)}ไปนั่งที่ของฉัน</button>`;
+  }else if(s.status==='checkin'){
+    card=`<div class="row"><h3 class="sp">${esc(s.title)}</h3><span class="chip leaf">${ic('check',13)}นั่งแล้ว</span></div><p class="muted" style="margin-top:4px">นั่งเรียบร้อย รอครูกดเริ่ม${s.kind==='exam'?'สอบ แล้วลิงก์ข้อสอบจะปรากฏตรงนี้':'คาบ'}</p>`;
+  }else if(s.kind==='exam'){
+    card=`<div class="row"><h3 class="sp">${esc(s.title)}</h3><span class="chip leaf">เปิดสอบแล้ว</span></div>
+    <p class="muted" style="margin:4px 0 10px">เหลือเวลา <b data-end="${s.tOpen+s.mins*MIN}" style="color:var(--ink)">${fmtCd(s.tOpen+s.mins*MIN-Date.now())}</b> · ปิด ${fmtT(s.tOpen+s.mins*MIN)} น.</p>
+    <a class="btn pri block" href="${esc(/^https:\/\//.test(s.link)?s.link:'#')}" target="_blank" rel="noopener noreferrer">เปิดข้อสอบ ${ic('ext',18)}</a><p class="hint" style="margin-top:8px">ลิงก์จะเปิดในแท็บใหม่ ทำเสร็จแล้วกดส่งในหน้าข้อสอบ</p>`;
+  }else{
+    card=`<div class="row"><h3 class="sp">${esc(s.title)}</h3><span class="chip leaf">${ic('check',13)}เช็กอินแล้ว</span></div><p class="muted" style="margin-top:4px">คาบเริ่มแล้ว ตั้งใจเรียนนะ</p>`;
+  }
+  const seatedCnt=Object.keys(S.seated[me.cls]||{}).length,tot=S.students.filter(x=>x.cls===me.cls).length;
+  return `<div class="card" style="margin-bottom:14px">${card}${stepsHTML(s,seated)}</div>${roomScene(me.cls,'student')}<p class="hint">นั่งแล้ว ${seatedCnt} จาก ${tot} คนในห้อง · แตะโต๊ะของคุณเพื่อเดินไปนั่ง</p>`;
+}
+/* walking */
+function sitDown(cid){
+  UI.walking=false;
+  S.seated[cid]=S.seated[cid]||{};S.seated[cid][S.meId]=Date.now();
+  commit();toast('นั่งเรียบร้อยแล้ว');
+}
+function walkMe(){
+  const me=meS();if(!me||UI.walking)return;
+  const cid=me.cls,s=live(cid);
+  if(!s||!(s.status==='checkin'||s.status==='open')){toast('ยังไม่ถึงเวลา ครูยังไม่ได้เปิดห้อง');return}
+  if((S.seated[cid]||{})[me.id]){toast('คุณนั่งที่ของตัวเองแล้ว');return}
+  if(S.tab!=='room'){S.tab='room';render()}
+  const room=$('.room'),i=ensurePlan(cid).indexOf(me.id),seat=$(`.seat[data-i="${i}"]`);
+  if(!room||!seat||reduceMotion){sitDown(cid);return}
+  UI.walking=true;
+  const sc=$('.sav',seat);if(sc)sc.innerHTML='';
+  seat.classList.remove('sat');
+  const rr=room.getBoundingClientRect(),sr=seat.getBoundingClientRect(),w=rr.width*.15;
+  const wk=document.createElement('div');wk.className='walker';wk.style.width=w+'px';
+  wk.innerHTML=av(me.equip,me.col,{label:me.name});
+  const bx=rr.width*.04,by=rr.height-w*1.36;
+  wk.style.transform=`translate(${bx}px,${by}px)`;room.appendChild(wk);
+  const tx=sr.left-rr.left+sr.width/2-w/2,ty=sr.top-rr.top+sr.height*.02;
+  setTimeout(()=>{wk.style.transform=`translate(${tx}px,${by}px)`},60);
+  setTimeout(()=>{wk.style.transform=`translate(${tx}px,${ty}px)`},1040);
+  setTimeout(()=>{wk.remove();sitDown(cid)},2060);
+}
+
+/* ---------- rewards actions ---------- */
+function redeem(rid){
+  const me=meS(),r=S.rewards.find(x=>x.id===rid);if(!r)return;
+  const bal=expOf(me.id)-spentOf(me.id),used=S.redeems.filter(x=>x.sid===me.id&&x.rid===rid).length;
+  if(bal<r.price||(r.limit>0&&used>=r.limit)){toast('แลกไม่ได้ในตอนนี้');return}
+  sheet(`<h2>แลกรางวัลนี้ไหม</h2><div class="card" style="margin:10px 0 14px"><h3>${esc(r.name)}</h3><p class="muted">${esc(r.desc)}</p><p style="margin-top:8px">ใช้ <b>${r.price} EXP</b> เหลือ ${bal-r.price} EXP · อันดับและเลเวลไม่ลดลง</p></div><div class="row"><button class="btn sp" data-act="close">ยกเลิก</button><button class="btn pri sp" data-act="redeem-ok" data-id="${r.id}">ยืนยันแลก</button></div>`);
+}
+/* ---------- teacher ---------- */
+const TTABS=[['inbox','รอตรวจ','inbox'],['quests','เควสต์','flag'],['room','ห้องเรียน','school'],['rewards','รางวัล','ticket'],['over','ภาพรวม','users']];
+function teacherShell(){
+  const pend=S.subs.filter(x=>x.status==='pending'&&quest(x.qid)).length;
+  const req=S.redeems.filter(x=>x.status==='requested').length;
+  const badges={};if(pend)badges.inbox=pend;if(req)badges.rewards=req;
+  let body='';
+  if(S.ttab==='inbox')body=tInbox();else if(S.ttab==='quests')body=tQuests();else if(S.ttab==='room')body=tRoom();else if(S.ttab==='rewards')body=tRewards();else body=tOver();
+  return `${demoBar()}${AWN}<div class="top" style="padding-bottom:10px"><div class="who"><b style="font-size:19px">มุมมองครู</b><span>ตรวจงาน สร้างเควสต์ เปิดห้องสอบ</span></div></div><main id="main">${body}</main>${navHTML(TTABS,S.ttab,'ttab',badges)}`;
+}
+function tInbox(){
+  const f=UI.ifilter;
+  let pend=S.subs.filter(x=>x.status==='pending'&&quest(x.qid)&&stu(x.sid)&&(f==='all'||stu(x.sid).cls===f));
+  const req=S.redeems.filter(x=>x.status==='requested').length;
+  let out=`<div class="chips"><button data-act="ifilter" data-v="all" aria-pressed="${f==='all'}">ทุกห้อง</button>${CLASSES.map(c=>`<button data-act="ifilter" data-v="${c.id}" aria-pressed="${f===c.id}">${c.name}</button>`).join('')}</div>`;
+  if(req)out+=`<button class="note trow" style="width:100%;text-align:left" data-act="ttab" data-v="rewards"><b>มีคำขอแลกรางวัล ${req} รายการ</b><span class="muted">แตะเพื่อไปที่แท็บรางวัล</span></button>`;
+  if(!pend.length)return out+empty('ตรวจครบแล้ว','ไม่มีงานค้างในตอนนี้ เมื่อนักเรียนส่งงาน จะแสดงที่นี่');
+  const groups={};pend.forEach(x=>(groups[x.qid]=groups[x.qid]||[]).push(x));
+  Object.keys(groups).sort((a,b)=>Math.min(...groups[a].map(x=>x.sent))-Math.min(...groups[b].map(x=>x.sent))).forEach(qid=>{
+    const q=quest(qid),g=groups[qid].sort((a,b)=>a.sent-b.sent),sb=SUBJECTS[q.sub];
+    out+=`<div class="ghead"><h3>${esc(q.title)}</h3><span class="chip" style="background:${sb.color}">${esc(sb.name)}</span><button class="btn sm go" data-act="approve-all" data-id="${qid}">ผ่านทั้งหมด ${g.length} งาน</button></div>`;
+    g.forEach(x=>{const s=stu(x.sid);
+      out+=`<div class="card tsub"><div class="hd"><div class="bust">${av(s.equip,s.col,{vb:BUST,label:s.name})}</div><div><b>${esc(s.name)}</b><small class="muted">${esc(cls(s.cls).name)} · ${ago(x.sent)}</small></div></div>${x.text?`<div class="txt">${esc(x.text)}</div>`:''}${subThumb(x)}
+      <div class="row" style="margin-top:10px"><button class="btn sm sp" data-act="revise-open" data-id="${x.id}">ส่งกลับแก้</button><button class="btn sm go sp" data-act="approve" data-id="${x.id}">ผ่าน +${q.exp} EXP</button></div></div>`});
+  });
+  return out;
+}
+function tQuests(){
+  let out=`<button class="btn pri block" data-act="quest-new" style="margin-bottom:14px">${ic('plus',20)}สร้างเควสต์ใหม่</button>`;
+  CLASSES.forEach(c=>{
+    const qs=myQuests(c.id).sort((a,b)=>(a.due<Date.now())-(b.due<Date.now())||a.due-b.due);
+    const n=S.students.filter(s=>s.cls===c.id).length;
+    out+=`<h3 class="grp" style="margin-top:14px">${c.name}<small>${n} คน · ${qs.length} เควสต์</small></h3>`;
+    if(!qs.length)out+=`<p class="muted">ยังไม่มีเควสต์</p>`;
+    qs.forEach(q=>{
+      const sb=SUBJECTS[q.sub],subs=S.subs.filter(x=>x.qid===q.id),dn=subs.filter(x=>x.status==='approved').length,pn=subs.filter(x=>x.status==='pending').length;
+      out+=`<div class="trow"><div class="row" style="align-items:flex-start"><div class="sp"><b>${esc(q.title)}</b><div class="qmeta" style="margin-top:4px"><span class="chip" style="background:${sb.color}">${esc(sb.name)}</span><span class="chip">${ic(TYPES[q.type].icon,13)}${TYPES[q.type].label}</span><span class="due">${dueText(q)}</span></div></div><span class="tag">+${q.exp}<small>EXP</small></span></div>
+      <div class="prog"><i style="width:${n?dn/n*100:0}%"></i></div><div class="row"><small class="muted sp">ผ่าน ${dn}/${n}${pn?` · รอตรวจ ${pn}`:''}</small>${q.type==='code'?`<button class="btn sm pri" data-act="proj" data-id="${q.id}">${ic('tv',16)}ฉายรหัส</button>`:''}<button class="btn sm" data-act="quest-edit" data-id="${q.id}">${ic('edit',16)}แก้ไข</button></div></div>`;
+    });
+  });
+  return out;
+}
+function tRewards(){
+  const reqs=S.redeems.filter(x=>x.status==='requested').sort((a,b)=>a.at-b.at);
+  let out=`<h3 style="margin-bottom:10px">คำขอแลกรางวัล ${reqs.length?`<span class="chip coral">${reqs.length}</span>`:''}</h3>`;
+  out+=reqs.length?reqs.map(x=>{const s=stu(x.sid),r=S.rewards.find(r=>r.id===x.rid);return `<div class="trow"><div class="row"><div class="bust" style="width:40px;height:40px;border-radius:10px">${s?av(s.equip,s.col,{vb:BUST}):''}</div><div class="sp"><b>${esc(s?s.name:'นักเรียน')}</b> <small class="muted">${s?esc(cls(s.cls).name):''}</small><br><span>${esc(r?r.name:'รางวัล')}</span><br><small class="muted">${x.code} · ใช้ ${x.price} EXP · ${ago(x.at)}</small></div><button class="btn sm go" data-act="given" data-id="${x.id}">มอบแล้ว</button></div></div>`}).join(''):`<p class="muted" style="margin-bottom:10px">ไม่มีคำขอค้าง</p>`;
+  out+=`<div class="row" style="margin:20px 0 10px"><h3 class="sp">รางวัลที่ตั้งไว้</h3><button class="btn sm pri" data-act="reward-new">${ic('plus',16)}เพิ่ม</button></div><p class="muted" style="font-size:13px;margin-bottom:10px">รายการนี้เป็นตัวอย่าง ครูแก้ชื่อ ราคา และจำนวนสิทธิ์ต่อคนได้เอง</p>`;
+  out+=S.rewards.map(r=>`<button class="trow" data-act="reward-edit" data-id="${r.id}"><div class="row"><b class="sp">${esc(r.name)}</b><span class="tag">${r.price}<small>EXP</small></span></div><small class="muted">${esc(r.desc)} · ${r.limit>0?`สูงสุด ${r.limit} ครั้งต่อคน`:'ไม่จำกัดครั้ง'}</small></button>`).join('');
+  return out;
+}
+function tOver(){
+  const now=Date.now();
+  let out='';
+  CLASSES.forEach(c=>{
+    const st=S.students.filter(s=>s.cls===c.id),n=st.length;
+    const act=st.filter(s=>weekExp(s.id,0)>0||S.subs.some(x=>x.sid===s.id&&x.status==='pending'&&now-x.sent<7*DAY)).length;
+    const avg=n?Math.round(st.reduce((a,s)=>a+expOf(s.id),0)/n):0;
+    const pend=S.subs.filter(x=>x.status==='pending'&&stu(x.sid)&&stu(x.sid).cls===c.id).length;
+    const inactive=st.filter(s=>!(weekExp(s.id,0)>0||S.subs.some(x=>x.sid===s.id&&x.status==='pending'&&now-x.sent<7*DAY)));
+    out+=`<div class="card" style="margin-bottom:12px"><div class="row"><h3 class="sp">${c.name}</h3><span class="chip">${n} คน</span></div><p class="muted" style="font-size:13px;margin:2px 0 8px">${c.subs.map(s=>SUBJECTS[s].name).join(' · ')}</p>
+    <div class="row"><small class="sp">ส่งงานใน 7 วันล่าสุด</small><b>${act}/${n}</b></div><div class="prog" style="margin:4px 0 8px"><i style="width:${n?act/n*100:0}%"></i></div>
+    <div class="row" style="flex-wrap:wrap"><span class="chip">EXP เฉลี่ย ${avg}</span><span class="chip ${pend?'coin-bg':''}">รอตรวจ ${pend}</span></div>
+    ${inactive.length?`<div class="lab" style="margin:10px 0 6px">ต้องติดตาม (ยังไม่ส่งงานสัปดาห์นี้)</div><div class="row" style="flex-wrap:wrap;gap:6px">${inactive.slice(0,8).map(s=>`<span class="chip">${esc(s.name)}</span>`).join('')}${inactive.length>8?`<span class="chip">+${inactive.length-8}</span>`:''}</div>`:`<p class="muted" style="margin-top:8px">ทุกคนส่งงานแล้วในสัปดาห์นี้</p>`}</div>`;
+  });
+  const prices=S.rewards.map(r=>r.price),maxP=prices.length?Math.max(...prices):0,minP=prices.length?Math.min(...prices):0;
+  out+=`<div class="card" style="margin-bottom:12px"><h3 style="margin-bottom:6px">สมดุล EXP กับรางวัล</h3><p class="muted" style="font-size:13px;margin-bottom:8px">รางวัลถูกสุด ${minP} EXP · แพงสุด ${maxP} EXP</p>${CLASSES.map(c=>{const t=myQuests(c.id).reduce((a,q)=>a+q.exp,0),pc=t?Math.round(maxP/t*100):0;return `<div class="row" style="padding:5px 0;border-bottom:2px dashed #c3cde3"><span class="sp">${c.name}: เควสต์ตอนนี้รวม ${t} EXP</span><b class="${pc>70?'warn':''}">${pc}%</b></div>`}).join('')}<p class="hint" style="margin-top:8px">ตัวเลข % คือสัดส่วนที่รางวัลแพงสุดกินของ EXP ทั้งหมดในห้อง ถ้าเกิน 70% เด็กส่วนใหญ่จะแลกไม่ถึง ควรเพิ่มเควสต์หรือลดราคา</p></div>`;
+  out+=`<div class="card" style="margin-bottom:12px"><h3 style="margin-bottom:4px">กระดานคะแนนที่นักเรียนเห็น</h3><p class="muted" style="font-size:13px;margin-bottom:6px">ปิดกระดานที่ทำให้เด็กท้ายตารางหมดกำลังใจได้</p>${[['all','อันดับทั้งเทอม'],['week','อันดับสัปดาห์นี้'],['imp','ก้าวหน้าสุดสัปดาห์นี้']].map(([k,l])=>`<div class="sw2"><span>${l}</span><button class="tg" data-act="toggle-board" data-v="${k}" aria-pressed="${!!S.set[k]}" aria-label="${l}"></button></div>`).join('')}</div>
+  <button class="btn block" data-act="csv">คัดลอกตารางคะแนน (CSV)</button>`;
+  return out;
+}
+
+/* teacher classroom */
+function tRoom(){
+  if(!cls(UI.tc))UI.tc='c11';
+  const cid=UI.tc,s=S.sess[cid],L=live(cid),c=cls(cid);
+  const list=S.students.filter(x=>x.cls===cid),seated=S.seated[cid]||{},n=list.length,cnt=list.filter(x=>seated[x.id]).length;
+  let out=`<div class="chips">${CLASSES.map(x=>`<button data-act="tc" data-v="${x.id}" aria-pressed="${cid===x.id}">${x.name}</button>`).join('')}</div>`;
+  const stat=L?L.status:'idle';
+  const stName={idle:'ยังไม่เปิดห้อง',checkin:'เปิดห้องแล้ว',open:L&&L.kind==='class'?'คาบเริ่มแล้ว':'กำลังสอบ',ended:L&&L.timeup?'หมดเวลา':'จบแล้ว'};
+  if(!s){
+    out+=`<div class="card" style="margin-bottom:14px"><h3>ยังไม่มีคาบสำหรับห้องนี้</h3><button class="btn pri block" style="margin-top:10px" data-act="sess-edit">สร้างคาบสอบหรือคาบเรียน</button></div>`;
+  }else{
+    const kind=s.kind==='class'?'คาบเรียน':'สอบ';
+    out+=`<div class="card" style="margin-bottom:14px"><div class="row" style="align-items:flex-start"><div class="sp"><h3>${esc(s.title)}</h3><p class="muted" style="font-size:13px">${esc(SUBJECTS[s.sub]?SUBJECTS[s.sub].name:'')} · ${kind}${s.kind==='exam'?` · ${s.mins} นาที`:''}</p></div><span class="chip ${stat==='open'?'leaf':stat==='checkin'?'coin-bg':''}">${stName[stat]}</span></div>
+    ${s.kind==='exam'?`<p class="hint" style="margin:6px 0 0;word-break:break-all">ลิงก์ข้อสอบ: ${esc(s.link)}</p>`:''}
+    ${stat==='open'&&!(L&&L.timeup)?`<p style="margin-top:6px">เหลือเวลา <b data-end="${s.tOpen+s.mins*MIN}">${fmtCd(s.tOpen+s.mins*MIN-Date.now())}</b></p>`:''}
+    <div class="row" style="margin-top:12px;flex-wrap:wrap">
+      ${stat==='idle'?`<button class="btn go sp" data-act="sess-open">เปิดห้องให้เข้านั่ง</button>`:''}
+      ${stat==='checkin'?`<button class="btn pri sp" data-act="sess-start">${s.kind==='exam'?'เริ่มสอบ (ปล่อยลิงก์)':'เริ่มคาบ'}</button>`:''}
+      ${stat==='open'||stat==='checkin'?`<button class="btn bad sp" data-act="sess-end">${stat==='open'?'ปิด'+kind:'ปิดห้อง'}</button>`:''}
+      ${stat==='ended'?`<button class="btn go sp" data-act="sess-open">เปิดรอบใหม่</button>`:''}
+      <button class="btn sp" data-act="sess-edit">แก้ไขรายละเอียด</button></div></div>`;
+  }
+  out+=`<div class="row" style="margin-bottom:8px"><h3 class="sp">ผังที่นั่ง · นั่งแล้ว ${cnt}/${n}</h3><button class="btn sm ${UI.edit?'pri':''}" data-act="edit-seats">${UI.edit?'เสร็จสิ้น':'จัดที่นั่ง'}</button></div>
+  <div class="prog" style="margin-bottom:10px"><i style="width:${n?cnt/n*100:0}%"></i></div>`;
+  if(UI.edit)out+=`<div class="note">แตะที่นั่ง 2 ที่เพื่อสลับกัน หรือใช้ปุ่มด้านล่าง</div><div class="row" style="margin-bottom:10px"><button class="btn sm sp" data-act="plan-sort">เรียงตามชื่อ</button><button class="btn sm sp" data-act="plan-shuffle">สุ่มที่นั่ง</button></div>`;
+  out+=roomScene(cid,'teacher');
+  const miss=list.filter(x=>!seated[x.id]);
+  out+=`<div class="card" style="margin-top:6px"><div class="lab" style="margin-bottom:6px">${miss.length?`ยังไม่นั่ง (${miss.length})`:'ทุกคนนั่งแล้ว'}</div><div class="row" style="flex-wrap:wrap;gap:6px">${miss.map(x=>`<span class="chip">${esc(x.name)}</span>`).join('')}</div>
+  ${s&&s.kind==='exam'&&s.tOpen?`<div class="lab" style="margin:10px 0 6px">เข้าสาย (นั่งหลังเริ่มสอบ)</div><div class="row" style="flex-wrap:wrap;gap:6px">${list.filter(x=>seated[x.id]&&seated[x.id]>s.tOpen).map(x=>`<span class="chip coral">${esc(x.name)} ${fmtT(seated[x.id])}</span>`).join('')||'<span class="muted">ไม่มี</span>'}</div>`:''}</div>
+  <button class="btn block" style="margin-top:12px" data-act="sim-seat" ${roomOpen(cid)?'':'disabled'}>เดโม: จำลองนักเรียนทยอยเข้านั่ง</button>
+  <p class="hint" style="margin-top:8px">ลิงก์ข้อสอบจะเห็นได้เฉพาะนักเรียนที่นั่งแล้ว และเฉพาะช่วงที่เปิดสอบ ในระบบจริงผังนี้อัปเดตสดบนจอครูเมื่อนักเรียนเดินไปนั่ง</p>`;
+  return out;
+}
+let SIM=[];
+function simSeat(){
+  const cid=UI.tc;SIM.forEach(clearTimeout);SIM=[];
+  const list=S.students.filter(x=>x.cls===cid&&x.id!==S.meId&&!(S.seated[cid]||{})[x.id]);
+  const r=rng(Date.now()%9999);
+  list.sort(()=>r()-.5).forEach((x,i)=>SIM.push(setTimeout(()=>{
+    if(!roomOpen(cid))return;
+    S.seated[cid]=S.seated[cid]||{};S.seated[cid][x.id]=Date.now();save();
+    if(S.role==='teacher'&&S.ttab==='room'&&UI.tc===cid&&!$('#layer').firstChild)render();
+    else if(S.role==='student'&&S.tab==='room'&&!UI.walking&&!$('#layer').firstChild)render();
+  },500+i*650+Math.floor(r()*300))));
+}
+/* forms */
+function questForm(q){
+  const isNew=!q;
+  q=q||{id:null,sub:cls(UI.qtc==='all'?'c11':UI.qtc).subs[0],type:'submit',exp:30,due:eod(7),unlock:'',desc:'',title:'',need:3};
+  const unl=ITEMS.filter(i=>!i.free&&!i.lv);
+  sheet(`<h2>${isNew?'สร้างเควสต์ใหม่':'แก้ไขเควสต์'}</h2><div id="ferr"></div>
+  <div class="fld"><label for="f-title">ชื่อเควสต์</label><input id="f-title" type="text" value="${esc(q.title)}" maxlength="80" placeholder="เช่น ออกแบบโปสเตอร์โปรโมชัน"></div>
+  <div class="fld"><label for="f-sub">วิชา</label><select id="f-sub">${CLASSES.map(c=>`<optgroup label="${c.name}">${c.subs.map(s=>`<option value="${s}" ${q.sub===s?'selected':''}>${esc(SUBJECTS[s].name)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+  <div class="fld"><span class="lab">ประเภท</span><div class="typepick">${Object.keys(TYPES).map(k=>`<button type="button" data-act="ftype" data-v="${k}" class="${q.type===k?'on':''}">${ic(TYPES[k].icon,18)}${TYPES[k].label}</button>`).join('')}</div><input id="f-type" type="hidden" value="${q.type}">
+    <p class="hint" id="f-hint"></p></div>
+  <div class="fld"><label for="f-exp">EXP ที่ได้</label><input id="f-exp" type="number" min="1" max="500" value="${q.exp}" inputmode="numeric"></div>
+  <div class="fld" id="f-needw"><label for="f-need">จำนวนสัปดาห์ติดต่อกัน</label><input id="f-need" type="number" min="2" max="8" value="${q.need||3}"></div>
+  <div class="fld" id="f-duew"><label for="f-due">กำหนดส่ง</label><input id="f-due" type="date" value="${ymd(q.due)}"></div>
+  <div class="fld"><label for="f-unl">ของแต่งตัวที่ปลดล็อกเมื่อผ่าน (ไม่บังคับ)</label><select id="f-unl"><option value="">ไม่มี</option>${unl.map(i=>`<option value="${i.id}" ${q.unlock===i.id?'selected':''}>${esc(i.name)}</option>`).join('')}</select></div>
+  <div class="fld"><label for="f-desc">รายละเอียด</label><textarea id="f-desc" placeholder="บอกนักเรียนว่าต้องทำอะไร ส่งอย่างไร">${esc(q.desc)}</textarea></div>
+  <div class="row"><button class="btn sp" data-act="close">ยกเลิก</button><button class="btn pri sp" data-act="quest-save" data-id="${q.id||''}">บันทึก</button></div>
+  ${isNew?'':`<button class="btn bad block" style="margin-top:12px" data-act="quest-del" data-id="${q.id}">ลบเควสต์นี้</button>`}`);
+  syncType();
+}
+function syncType(){
+  const t=$('#f-type');if(!t)return;
+  $$('.typepick button').forEach(b=>b.classList.toggle('on',b.dataset.v===t.value));
+  $('#f-needw').hidden=t.value!=='streak';
+  $('#f-duew').hidden=t.value==='streak';
+  const h={code:'นักเรียนพิมพ์รหัส 4 หลักที่ครูฉายหน้าห้อง ผ่านอัตโนมัติ',submit:'นักเรียนส่งข้อความหรือรูป แล้วครูกดอนุมัติ',quiz:'ตรวจอัตโนมัติ ต้นแบบมีชุดคำถามตัวอย่างให้ 5 วิชา (ศิลปะการขาย ส่งเสริมการตลาด จัดซื้อ การตลาดออนไลน์ ธุรกิจเบื้องต้น)',streak:'โบนัสเมื่อส่งงานต่อเนื่องครบจำนวนสัปดาห์ นักเรียนกดรับเอง'};
+  $('#f-hint').textContent=h[t.value];
+}
+function rewardForm(r){
+  const isNew=!r;r=r||{id:null,name:'',desc:'',price:100,limit:1};
+  sheet(`<h2>${isNew?'เพิ่มรางวัล':'แก้ไขรางวัล'}</h2><div id="ferr"></div>
+  <div class="fld"><label for="r-name">ชื่อรางวัล</label><input id="r-name" type="text" maxlength="60" value="${esc(r.name)}"></div>
+  <div class="fld"><label for="r-desc">รายละเอียด</label><input id="r-desc" type="text" maxlength="100" value="${esc(r.desc)}"></div>
+  <div class="fld"><label for="r-price">ราคา (EXP)</label><input id="r-price" type="number" min="1" max="5000" value="${r.price}" inputmode="numeric"></div>
+  <div class="fld"><label for="r-limit">แลกได้สูงสุดกี่ครั้งต่อคน (0 = ไม่จำกัด)</label><input id="r-limit" type="number" min="0" max="50" value="${r.limit}" inputmode="numeric"></div>
+  <div class="row"><button class="btn sp" data-act="close">ยกเลิก</button><button class="btn pri sp" data-act="reward-save" data-id="${r.id||''}">บันทึก</button></div>
+  ${isNew?'':`<button class="btn bad block" style="margin-top:12px" data-act="reward-del" data-id="${r.id}">ลบรางวัลนี้</button>`}`);
+}
+function sessForm(){
+  const cid=UI.tc,s=S.sess[cid]||{kind:'exam',title:'สอบกลางภาค ภาคเรียนที่ 2/2569',sub:cls(cid).subs[0],link:'',mins:60};
+  sheet(`<h2>รายละเอียดคาบ</h2><div id="ferr"></div>
+  <div class="fld"><span class="lab">ประเภท</span><div class="typepick"><button type="button" data-act="skind" data-v="exam" class="${s.kind==='exam'?'on':''}">${ic('help',18)}สอบ</button><button type="button" data-act="skind" data-v="class" class="${s.kind==='class'?'on':''}">${ic('school',18)}คาบเรียนปกติ</button></div><input id="s-kind" type="hidden" value="${s.kind}"></div>
+  <div class="fld"><label for="s-title">ชื่อคาบ</label><input id="s-title" type="text" maxlength="80" value="${esc(s.title)}"></div>
+  <div class="fld"><label for="s-sub">วิชา</label><select id="s-sub">${cls(cid).subs.map(x=>`<option value="${x}" ${s.sub===x?'selected':''}>${esc(SUBJECTS[x].name)}</option>`).join('')}</select></div>
+  <div id="s-exam"><div class="fld"><label for="s-link">ลิงก์ข้อสอบ (ขึ้นต้นด้วย https://)</label><input id="s-link" type="url" placeholder="วางลิงก์ Google Forms หรือระบบสอบของโรงเรียน" value="${esc(s.link)}"><p class="hint">ลิงก์ตัวอย่างนี้ยังไม่ใช่ข้อสอบจริง ให้แทนที่ด้วยลิงก์ของคุณ</p></div>
+  <div class="fld"><label for="s-mins">เวลาสอบ (นาที)</label><input id="s-mins" type="number" min="5" max="240" value="${s.mins||60}" inputmode="numeric"></div></div>
+  <div class="row"><button class="btn sp" data-act="close">ยกเลิก</button><button class="btn pri sp" data-act="sess-save">บันทึก</button></div>`);
+  syncKind();
+}
+function syncKind(){const k=$('#s-kind');if(!k)return;$$('[data-act=skind]').forEach(b=>b.classList.toggle('on',b.dataset.v===k.value));$('#s-exam').hidden=k.value!=='exam'}
+
+/* code projector */
+let TICK=null;
+function genCode(qid){const code=String(1000+Math.floor(Math.random()*9000));S.codes[qid]={code,exp:Date.now()+10*MIN};save();return S.codes[qid]}
+function projHTML(qid){
+  const q=quest(qid),cd=S.codes[qid],left=cd.exp-Date.now(),ok=left>0;
+  return `<div class="proj" role="dialog" aria-modal="true" aria-label="รหัสเช็กอิน"><small style="color:#cfd8f0">${esc(SUBJECTS[q.sub].name)} · ${esc(clsOfSub(q.sub).name)}</small><h2 style="font-size:24px">${esc(q.title)}</h2>
+    <div class="digits" aria-label="รหัส ${cd.code}">${cd.code.split('').map(d=>`<span>${d}</span>`).join('')}</div>
+    <div class="cd" id="pcd">${ok?fmtCd(left):'หมดอายุแล้ว'}</div><div class="bar"><i id="pbar" style="width:${Math.max(0,Math.min(100,left/(10*MIN)*100))}%"></i></div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" data-act="proj-new" data-id="${qid}">สุ่มรหัสใหม่</button><button class="btn" data-act="close">ปิด</button></div></div>`;
+}
+let PROJ=null;
+function startTickIfNeeded(){
+  if(TICK)return;
+  TICK=setInterval(()=>{
+    let hit=false;
+    $$('[data-end]').forEach(el=>{const l=+el.dataset.end-Date.now();el.textContent=fmtCd(l);if(l<=0)hit=true});
+    if(PROJ&&$('#pcd')){const cd=S.codes[PROJ];if(cd){const l=cd.exp-Date.now();$('#pcd').textContent=l>0?fmtCd(l):'หมดอายุแล้ว';const b=$('#pbar');if(b)b.style.width=Math.max(0,Math.min(100,l/(10*MIN)*100))+'%'}}
+    if(hit&&!$('#layer').firstChild){render()}
+  },1000);
+}
+function stopTick(){PROJ=null}
+
+/* ---------- actions ---------- */
+function val(id){const e=document.getElementById(id);return e?e.value:''}
+const ACT={
+  role(el){const v=el.dataset.v;S.role=v;closeLayer();commit()},
+  reset(){
+    sheet(`<h2>รีเซ็ตข้อมูลเดโม</h2><p class="desc">ข้อมูลที่คุณทดลองทั้งหมดจะหายไป และกลับไปเป็นข้อมูลตัวอย่างชุดเริ่มต้น</p><div class="row"><button class="btn sp" data-act="close">ยกเลิก</button><button class="btn bad sp" data-act="reset-ok">รีเซ็ต</button></div>`);
+  },
+  'reset-ok'(){closeLayer();UI.qs='todo';UI.sub='all';UI.slot='hat';seed();commit()},
+  close(){closeLayer()},
+  tab(el){S.tab=el.dataset.v;closeLayer();commit()},
+  ttab(el){S.ttab=el.dataset.v;closeLayer();commit()},
+  'enter-student'(){const n=val('nick').trim();const cid=val('cls');const g=val('g-in')||'m';createMe(n,cid,g);S.role='student';S.tab='quests';UI.qs='todo';UI.sub='all';commit();toast('ยินดีต้อนรับ '+meS().name)},
+  gpick(el){const v=document.getElementById('g-in');if(v)v.value=el.dataset.v;$$('[data-act=gpick]').forEach(b=>b.classList.toggle('on',b.dataset.v===el.dataset.v))},
+  'enter-teacher'(){S.role='teacher';commit()},
+  qs(el){UI.qs=el.dataset.v;render()},
+  qsub(el){UI.sub=el.dataset.v;render()},
+  qview(el){UI.qview=el.dataset.v;render()},
+  'enter-bldg'(el){buildingSheet(el.dataset.sub)},
+  jump3d(){doJump3D()},
+  quest(el){closeLayer();questSheet(el.dataset.id)},
+  'demo-code'(el){genCode(el.dataset.id);questSheet(el.dataset.id)},
+  'code-submit'(){
+    const q=quest($('.sheet [data-act=demo-code]')?.dataset.id);if(!q)return;
+    const cd=S.codes[q.id],v=val('code-in').trim();
+    if(!cd||cd.exp<Date.now()||cd.code!==v){$('#codeerr').innerHTML='<div class="err">รหัสไม่ถูกต้องหรือหมดอายุแล้ว ลองดูหน้าจอครูอีกครั้งนะ</div>';return}
+    const sub={id:nid('x'),sid:S.meId,qid:q.id,status:'pending',sent:Date.now(),at:Date.now(),text:'',exp:0};
+    S.subs.push(sub);approveSub(sub,{auto:true});closeLayer();commit();
+  },
+  'sub-submit'(el){
+    const q=quest(el.dataset.id),t=val('sub-text').trim();
+    if(t.length<3&&!PIMG){$('#suberr').innerHTML='<div class="err">พิมพ์คำตอบสั้นๆ หรือแนบรูปงานก่อนส่งนะ</div>';return}
+    S.subs=S.subs.filter(x=>!(x.sid===S.meId&&x.qid===q.id&&x.status==='revise'));
+    S.subs.push({id:nid('x'),sid:S.meId,qid:q.id,status:'pending',sent:Date.now(),at:Date.now(),text:t,img:PIMG||null,exp:0});
+    PIMG=null;closeLayer();commit();toast('ส่งงานแล้ว รอครูตรวจ');
+  },
+  qpick(el){QZ.pick=+el.dataset.i;const q=quest(QZ.qid),it=QUIZ[q.sub][QZ.i];const ok=QZ.pick===it.a;if(ok)QZ.right++;QZ.marks[QZ.i]=ok?'ok':'no';$('#qbody').innerHTML=quizHTML()},
+  qnext(){
+    const q=quest(QZ.qid),bank=QUIZ[q.sub];QZ.i++;QZ.pick=null;
+    if(QZ.i>=bank.length&&QZ.right>=2){
+      const sub={id:nid('x'),sid:S.meId,qid:q.id,status:'pending',sent:Date.now(),at:Date.now(),text:'',exp:0,score:QZ.right};
+      S.subs.push(sub);approveSub(sub,{auto:true});QZ=null;closeLayer();commit();return;
+    }
+    $('#qbody').innerHTML=quizHTML();
+  },
+  qretry(){QZ.i=0;QZ.pick=null;QZ.right=0;QZ.marks=[];$('#qbody').innerHTML=quizHTML()},
+  'streak-claim'(el){
+    const q=quest(el.dataset.id);if(!q||streakOf(S.meId)<q.need)return;
+    const sub={id:nid('x'),sid:S.meId,qid:q.id,status:'pending',sent:Date.now(),at:Date.now(),text:'',exp:0};
+    S.subs.push(sub);approveSub(sub,{auto:true,bonus:true});closeLayer();commit();
+  },
+  'reveal-close'(){S.events.shift();closeLayer();commit()},
+  'reveal-equip'(){
+    const ev=S.events.shift(),me=meS();
+    ev.items.map(item).filter(Boolean).forEach(i=>me.equip[i.slot]=i.id);
+    S.tab='wardrobe';disposeMap3D();closeLayer();commit();toast('ใส่ชุดใหม่แล้ว');
+  },
+  slot(el){UI.slot=el.dataset.v;render()},
+  equip(el){const me=meS(),it=item(el.dataset.id);me.equip[it.slot]=it.id;disposeMap3D();commit()},
+  locked(el){lockedSheet(el.dataset.id)},
+  color(el){const me=meS();me.col[el.dataset.k]=el.dataset.v;disposeMap3D();commit()},
+  gender(el){const me=meS();me.col.gender=el.dataset.v;disposeMap3D();commit()},
+  redeem(el){redeem(el.dataset.id)},
+  'redeem-ok'(el){
+    const me=meS(),r=S.rewards.find(x=>x.id===el.dataset.id);if(!r)return;
+    const x={id:nid('d'),sid:me.id,rid:r.id,price:r.price,at:Date.now(),status:'requested',code:'RW-'+String(1000+Math.floor(Math.random()*9000))};
+    S.redeems.push(x);save();render();ticketSheet(x);
+  },
+  ticket(el){const x=S.redeems.find(r=>r.id===el.dataset.id);if(x)ticketSheet(x)},
+  lb(el){UI.lb=el.dataset.v;render()},
+  /* classroom */
+  seat(el){
+    const me=meS(),i=+el.dataset.i,plan=ensurePlan(me.cls),sid=plan[i];
+    if(sid!==me.id){
+      el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');
+      toast(sid?`ที่นั่งนี้เป็นของ ${stu(sid).name} ที่ของคุณคือ ${seatLabel(plan.indexOf(me.id))}`:'ที่นั่งนี้ว่าง ไม่ใช่ที่ของคุณ');return;
+    }
+    walkMe();
+  },
+  gosit(){walkMe()},
+  tc(el){UI.tc=el.dataset.v;UI.swapFrom=null;render()},
+  'edit-seats'(){UI.edit=!UI.edit;UI.swapFrom=null;render()},
+  tseat(el){
+    const cid=UI.tc,i=+el.dataset.i,p=ensurePlan(cid);
+    if(!UI.edit){const sid=p[i],st=sid&&stu(sid),t=st&&(S.seated[cid]||{})[sid];toast(st?`${st.name} · ${seatLabel(i)} · ${t?'นั่งแล้ว '+fmtT(t)+' น.':'ยังไม่นั่ง'}`:`${seatLabel(i)} ว่าง`);return}
+    if(UI.swapFrom==null){UI.swapFrom=i;render();return}
+    const a=UI.swapFrom;[p[a],p[i]]=[p[i],p[a]];UI.swapFrom=null;commit();
+  },
+  'plan-sort'(){const cid=UI.tc;const l=S.students.filter(s=>s.cls===cid).sort((a,b)=>a.name.localeCompare(b.name,'th'));S.plan[cid]=Array(16).fill(null);l.forEach((s,i)=>S.plan[cid][i]=s.id);commit()},
+  'plan-shuffle'(){const cid=UI.tc,l=S.students.filter(s=>s.cls===cid).map(s=>s.id).sort(()=>Math.random()-.5);S.plan[cid]=Array(16).fill(null);l.forEach((id,i)=>S.plan[cid][i]=id);commit()},
+  'sess-edit'(){sessForm()},
+  skind(el){$('#s-kind').value=el.dataset.v;syncKind()},
+  'sess-save'(){
+    const cid=UI.tc,kind=val('s-kind'),title=val('s-title').trim(),link=val('s-link').trim(),mins=Math.round(+val('s-mins'));
+    let err='';
+    if(!title)err='ใส่ชื่อคาบก่อนนะ';
+    else if(kind==='exam'&&!/^https:\/\/.+/i.test(link))err='ลิงก์ข้อสอบต้องขึ้นต้นด้วย https://';
+    else if(kind==='exam'&&!(mins>=5&&mins<=240))err='เวลาสอบต้องอยู่ระหว่าง 5 ถึง 240 นาที';
+    if(err){$('#ferr').innerHTML=`<div class="err">${err}</div>`;return}
+    const old=S.sess[cid];
+    S.sess[cid]=Object.assign({},old||{id:nid('e'),status:'idle'},{kind,title,sub:val('s-sub'),link:kind==='exam'?link:'',mins:kind==='exam'?mins:60});
+    closeLayer();commit();toast('บันทึกแล้ว');
+  },
+  'sess-open'(){const cid=UI.tc,s=S.sess[cid];if(!s)return;s.status='checkin';s.t0=Date.now();s.tOpen=0;S.seated[cid]={};commit();toast('เปิดห้องแล้ว นักเรียนเข้านั่งได้')},
+  'sess-start'(){const cid=UI.tc,s=S.sess[cid];if(!s)return;s.status='open';s.tOpen=Date.now();commit();toast(s.kind==='exam'?'เริ่มสอบแล้ว ลิงก์ปรากฏให้คนที่นั่งแล้ว':'เริ่มคาบแล้ว')},
+  'sess-end'(){const cid=UI.tc,s=S.sess[cid];if(!s)return;s.status='ended';SIM.forEach(clearTimeout);commit();toast('ปิดแล้ว ลิงก์ถูกซ่อน')},
+  'sim-seat'(){simSeat();toast('กำลังจำลองนักเรียนเข้านั่ง')},
+  /* teacher inbox */
+  ifilter(el){UI.ifilter=el.dataset.v;render()},
+  approve(el){const x=S.subs.find(s=>s.id===el.dataset.id);if(x)approveSub(x);commit()},
+  'approve-all'(el){S.subs.filter(x=>x.qid===el.dataset.id&&x.status==='pending'&&(UI.ifilter==='all'||(stu(x.sid)&&stu(x.sid).cls===UI.ifilter))).forEach(x=>approveSub(x));commit();toast('อนุมัติทั้งกลุ่มแล้ว')},
+  'revise-open'(el){
+    const x=S.subs.find(s=>s.id===el.dataset.id),st=x&&stu(x.sid);if(!x)return;
+    sheet(`<h2>ส่งกลับให้ ${esc(st.name)} แก้</h2><div class="fld"><label for="rv-note">บอกว่าต้องแก้อะไร</label><textarea id="rv-note" placeholder="เช่น เพิ่มรายละเอียดอีกนิด"></textarea></div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:14px">${['เพิ่มรายละเอียดอีกนิด','แนบรูปงานด้วยนะ','ลองใช้โครง AIDA อีกครั้ง'].map(t=>`<button class="chip" data-act="rv-chip" data-t="${t}">${t}</button>`).join('')}</div>
+    <div class="row"><button class="btn sp" data-act="close">ยกเลิก</button><button class="btn bad sp" data-act="revise-send" data-id="${x.id}">ส่งกลับ</button></div>`);
+  },
+  'rv-chip'(el){$('#rv-note').value=el.dataset.t},
+  'revise-send'(el){const x=S.subs.find(s=>s.id===el.dataset.id);if(x){x.status='revise';x.note=val('rv-note').trim()||'ลองเพิ่มรายละเอียดอีกนิด';x.at=Date.now()}closeLayer();commit();toast('ส่งกลับแล้ว')},
+  /* teacher quests */
+  'quest-new'(){questForm(null)},
+  'quest-edit'(el){questForm(quest(el.dataset.id))},
+  ftype(el){$('#f-type').value=el.dataset.v;syncType()},
+  'quest-save'(el){
+    const id=el.dataset.id,title=val('f-title').trim(),type=val('f-type'),exp=Math.round(+val('f-exp')),sub=val('f-sub');
+    let err='';
+    if(!title)err='ใส่ชื่อเควสต์ก่อนนะ';
+    else if(!(exp>=1&&exp<=500))err='EXP ต้องอยู่ระหว่าง 1 ถึง 500';
+    else if(type==='quiz'&&!QUIZ[sub])err='วิชานี้ยังไม่มีชุดคำถามตัวอย่างในต้นแบบ เลือกประเภทอื่น หรือเลือกวิชาที่มีชุดคำถาม';
+    else if(type!=='streak'&&!val('f-due'))err='เลือกวันกำหนดส่งด้วยนะ';
+    if(err){$('#ferr').innerHTML=`<div class="err">${err}</div>`;return}
+    const dv=val('f-due'),due=type==='streak'?eod(30):new Date(dv+'T23:59:00').getTime();
+    const o={sub,title,type,exp,due,unlock:val('f-unl')||null,desc:val('f-desc').trim()||'ดูรายละเอียดจากครู',need:type==='streak'?Math.round(+val('f-need'))||3:0};
+    if(id)Object.assign(quest(id),o);else S.quests.push(Object.assign({id:nid('q')},o));
+    closeLayer();commit();toast('บันทึกเควสต์แล้ว');
+  },
+  'quest-del'(el){const id=el.dataset.id;S.quests=S.quests.filter(q=>q.id!==id);S.subs=S.subs.filter(x=>!(x.qid===id&&x.status!=='approved'));closeLayer();commit();toast('ลบเควสต์แล้ว')},
+  proj(el){const id=el.dataset.id;let cd=S.codes[id];if(!cd||cd.exp<Date.now())cd=genCode(id);PROJ=id;openLayer(projHTML(id))},
+  'proj-new'(el){genCode(el.dataset.id);PROJ=el.dataset.id;openLayer(projHTML(el.dataset.id))},
+  /* rewards */
+  'reward-new'(){rewardForm(null)},
+  'reward-edit'(el){rewardForm(S.rewards.find(r=>r.id===el.dataset.id))},
+  'reward-save'(el){
+    const id=el.dataset.id,name=val('r-name').trim(),price=Math.round(+val('r-price')),limit=Math.round(+val('r-limit')||0);
+    let err='';if(!name)err='ใส่ชื่อรางวัลก่อนนะ';else if(!(price>=1))err='ราคาต้องมากกว่า 0';
+    if(err){$('#ferr').innerHTML=`<div class="err">${err}</div>`;return}
+    const o={name,desc:val('r-desc').trim(),price,limit:Math.max(0,limit)};
+    if(id)Object.assign(S.rewards.find(r=>r.id===id),o);else S.rewards.push(Object.assign({id:nid('r')},o));
+    closeLayer();commit();toast('บันทึกรางวัลแล้ว');
+  },
+  'reward-del'(el){S.rewards=S.rewards.filter(r=>r.id!==el.dataset.id);closeLayer();commit();toast('ลบรางวัลแล้ว')},
+  given(el){const x=S.redeems.find(r=>r.id===el.dataset.id);if(x)x.status='given';commit();toast('บันทึกว่ามอบแล้ว')},
+  'toggle-board'(el){S.set[el.dataset.v]=!S.set[el.dataset.v];commit()},
+  csv(){
+    const rows=[['ห้อง','ชื่อเล่น','EXP สะสม','EXP คงเหลือ','EXP 7 วันล่าสุด','เควสต์ที่ผ่าน']];
+    S.students.slice().sort((a,b)=>a.cls.localeCompare(b.cls)||a.name.localeCompare(b.name,'th')).forEach(s=>rows.push([cls(s.cls).name,s.name,expOf(s.id),expOf(s.id)-spentOf(s.id),weekExp(s.id,0),approved(s.id).filter(x=>!x.bonus).length]));
+    const text=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+    const show=()=>sheet(`<h2>ตารางคะแนน (CSV)</h2><p class="desc">คัดลอกข้อความด้านล่างไปวางใน Google Sheets หรือ Excel</p><textarea id="csv-t" readonly style="min-height:200px;font-size:12px">${esc(text)}</textarea><div style="height:12px"></div><button class="btn block" data-act="close">ปิด</button>`);
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(()=>toast('คัดลอกตารางคะแนนแล้ว'),show)}else show();
+  }
+};
+document.addEventListener('click',e=>{
+  const sc=e.target.classList&&e.target.classList.contains('scrim');
+  if(sc){closeLayer();return}
+  const el=e.target.closest('[data-act]');
+  if(!el)return;
+  const f=ACT[el.dataset.act];if(f)f(el,e);
+});
+document.addEventListener('change',e=>{
+  const el=e.target.closest('[data-change]');
+  if(el&&el.dataset.change==='file'&&el.files&&el.files[0]){
+    readImg(el.files[0],d=>{PIMG=d;const p=$('#sub-prev');if(p)p.innerHTML=d?`<div class="sthumb" style="margin-top:8px"><img src="${d}" alt="ตัวอย่างรูปที่แนบ"></div>`:'<div class="err">อ่านรูปนี้ไม่ได้ ลองรูปอื่นนะ</div>'});
+  }
+  if(e.target.id==='f-sub'){/* keep */}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.sheet,.proj'))closeLayer()});
+
+/* ---------- boot ---------- */
+function start(snap){
+  S=(snap&&snap.v===2&&snap.students)?snap:load();
+  if(!S)seed();
+  CLASSES.forEach(c=>ensurePlan(c.id));
+  render();
+}
+start({});
+})();
+</script>
+</body>
+</html>
+
