@@ -8,6 +8,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <style>
 :root{
   --ink:#16213a;
@@ -70,7 +73,7 @@ small{font-size:12px}
 .xpl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:3px}
 
 main{flex:1;min-height:0;overflow-y:auto;padding:12px 14px 22px;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column}
-nav{flex:none;display:grid;grid-template-columns:repeat(5,1fr);border-top:3px solid var(--ink);background:#fff;padding-bottom:env(safe-area-inset-bottom)}
+nav{flex:none;display:grid;grid-template-columns:repeat(var(--navcols,5),1fr);border-top:3px solid var(--ink);background:#fff;padding-bottom:env(safe-area-inset-bottom)}
 nav button{position:relative;border:0;background:none;padding:7px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11.5px;color:var(--muted);min-height:54px}
 nav button .nb{display:grid;place-items:center;width:42px;height:28px;border-radius:10px;border:2.5px solid transparent}
 nav button[aria-current=page]{color:var(--ink);font-weight:700}
@@ -136,7 +139,7 @@ nav button[aria-current=page] .nb{background:var(--coin);border-color:var(--ink)
 .sheet .desc{color:#2c3856;margin:6px 0 12px}
 .fld{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
 .fld label,.lab{font-weight:700;font-size:14px}
-input[type=text],input[type=number],input[type=date],input[type=url],select,textarea{border:2.5px solid var(--ink);border-radius:12px;padding:10px 12px;background:#fff;min-height:46px;width:100%}
+input[type=text],input[type=number],input[type=date],input[type=url],input[type=email],input[type=password],select,textarea{border:2.5px solid var(--ink);border-radius:12px;padding:10px 12px;background:#fff;min-height:46px;width:100%}
 textarea{min-height:110px;resize:vertical}
 .hint{font-size:12.5px;color:var(--muted)}
 .err{background:#ffd9d4;border:2.5px solid var(--ink);border-radius:12px;padding:8px 12px;font-size:14px;margin-bottom:12px}
@@ -350,6 +353,76 @@ const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const KEY='mq-demo-v2';
 const INK='#16213a';
 
+/* ---------- firebase ---------- */
+const firebaseConfig={
+  apiKey:"AIzaSyDDPRRcEveVZHX-VxruaG3b6xnKmF_O1dw",
+  authDomain:"marketing-quest-61f56.firebaseapp.com",
+  databaseURL:"https://marketing-quest-61f56-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"marketing-quest-61f56",
+  storageBucket:"marketing-quest-61f56.firebasestorage.app",
+  messagingSenderId:"262188973704",
+  appId:"1:262188973704:web:2ca1b968895264ec2ea93d"
+};
+firebase.initializeApp(firebaseConfig);
+const fbAuth=firebase.auth();
+const fbDB=firebase.database();
+function ensureAuthed(){
+  if(fbAuth.currentUser)return Promise.resolve(fbAuth.currentUser);
+  return new Promise(resolve=>{
+    const unsub=fbAuth.onAuthStateChanged(u=>{if(u){unsub();resolve(u)}});
+    fbAuth.signInAnonymously().catch(()=>{});
+  });
+}
+function teacherErrMsg(e){
+  const c=e&&e.code;
+  if(c==='auth/invalid-email')return'อีเมลไม่ถูกต้อง';
+  if(c==='auth/user-not-found'||c==='auth/invalid-credential'||c==='auth/wrong-password')return'ไม่พบบัญชีนี้ หรือรหัสผ่านไม่ถูกต้อง';
+  if(c==='auth/too-many-requests')return'ลองหลายครั้งเกินไป กรุณารอสักครู่';
+  return'เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง';
+}
+let SYNC_REFS=[],SYNC_DATA={};
+function detachSync(){SYNC_REFS.forEach(([ref,cb])=>ref.off('value',cb));SYNC_REFS=[];SYNC_DATA={}}
+function rebuildFromSync(){
+  const cids=Object.keys(SYNC_DATA);
+  S.students=S.students.filter(s=>!cids.includes(s.cls));
+  S.subs=S.subs.filter(x=>{const st=S.students.find(s=>s.id===x.sid);return st&&!cids.includes(st.cls)});
+  S.redeems=S.redeems.filter(x=>{const st=S.students.find(s=>s.id===x.sid);return st&&!cids.includes(st.cls)});
+  cids.forEach(cid=>{
+    const d=SYNC_DATA[cid];
+    Object.keys(d.roster||{}).forEach(sid=>{
+      const r=d.roster[sid]||{},p=(d.profiles||{})[sid]||{};
+      S.students.push({
+        id:sid,cls:cid,
+        name:((r.first||'')+' '+(r.last||'')).trim()||sid,
+        col:p.col||{skin:SKINS[1],hair:HAIRS[1],shirt:SHIRTS[1],gender:'m'},
+        equip:p.equip||Object.assign({},DEF_EQ)
+      });
+    });
+    Object.keys(d.subs||{}).forEach(id=>S.subs.push(Object.assign({id},d.subs[id])));
+    Object.keys(d.redeems||{}).forEach(id=>S.redeems.push(Object.assign({id},d.redeems[id])));
+  });
+  render();
+}
+function attachSyncForClasses(cids){
+  detachSync();
+  cids.forEach(cid=>{
+    SYNC_DATA[cid]={roster:{},profiles:{},subs:{},redeems:{}};
+    const rRef=fbDB.ref('classes/'+cid+'/roster');
+    const pRef=fbDB.ref('classes/'+cid+'/students');
+    const sRef=fbDB.ref('classes/'+cid+'/subs');
+    const dRef=fbDB.ref('classes/'+cid+'/redeems');
+    const rCb=rRef.on('value',s=>{SYNC_DATA[cid].roster=s.val()||{};rebuildFromSync()});
+    const pCb=pRef.on('value',s=>{SYNC_DATA[cid].profiles=s.val()||{};rebuildFromSync()});
+    const sCb=sRef.on('value',s=>{SYNC_DATA[cid].subs=s.val()||{};rebuildFromSync()});
+    const dCb=dRef.on('value',s=>{SYNC_DATA[cid].redeems=s.val()||{};rebuildFromSync()});
+    SYNC_REFS.push([rRef,rCb],[pRef,pCb],[sRef,sCb],[dRef,dCb]);
+  });
+}
+function fbClsOf(sid){const st=stu(sid);return st?st.cls:null}
+function fbProfileWrite(me,patch){fbDB.ref('classes/'+me.cls+'/students/'+me.id).update(patch).catch(()=>{})}
+function fbSubWrite(sub){const c=fbClsOf(sub.sid);if(!c)return;const o=Object.assign({},sub);delete o.id;fbDB.ref('classes/'+c+'/subs/'+sub.id).set(o).catch(()=>{})}
+function fbRedeemWrite(x){const c=fbClsOf(x.sid);if(!c)return;const o=Object.assign({},x);delete o.id;fbDB.ref('classes/'+c+'/redeems/'+x.id).set(o).catch(()=>{})}
+
 const CLASSES=[
   {id:'c11',name:'ปวช.1/1',subs:['s2005','s2009','s2014']},
   {id:'c21',name:'ปวช.2/1',subs:['s2012']},
@@ -526,7 +599,7 @@ function poster(seed){
 }
 /* ---------- state ---------- */
 let S=null;
-const UI={qs:'todo',sub:'all',slot:'hat',lb:'all',ifilter:'all',tc:'c11',qtc:'all',viewKey:'',walking:false,edit:false,swapFrom:null,qview:'map'};
+const UI={qs:'todo',sub:'all',slot:'hat',lb:'all',ifilter:'all',tc:'c11',qtc:'all',viewKey:'',walking:false,edit:false,swapFrom:null,qview:'map',loginBusy:false};
 let MAPPOS={cls:null,x:0,z:11,ry:0};
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&o.v===2&&o.students)return o}}catch(e){}return null}
@@ -681,25 +754,6 @@ function seed(){
   });
   return S;
 }
-function createMe(name,cid,gender){
-  if(S.meId){
-    S.subs=S.subs.filter(x=>x.sid!==S.meId);
-    S.redeems=S.redeems.filter(x=>x.sid!==S.meId);
-    S.students=S.students.filter(s=>s.id!==S.meId);
-    Object.keys(S.plan).forEach(k=>{S.plan[k]=S.plan[k].map(v=>v===S.meId?null:v)});
-    Object.keys(S.seated).forEach(k=>{delete S.seated[k][S.meId]});
-  }
-  const me={id:'me',name:name||'ผู้เล่น',cls:cid,col:{skin:SKINS[1],hair:HAIRS[1],shirt:SHIRTS[1],gender:gender==='f'?'f':'m'},equip:Object.assign({},DEF_EQ)};
-  S.students.push(me);S.meId='me';
-  const now=Date.now(),offs=[-16,-9,-2];
-  myQuests(cid).filter(q=>q.due<now&&q.type!=='streak'&&q.type!=='code'&&!q.unlock).sort((a,b)=>a.due-b.due).slice(0,3).forEach((q,i)=>{
-    const at=now+offs[i]*DAY;
-    S.subs.push({id:nid('x'),sid:'me',qid:q.id,status:'approved',exp:q.exp,sent:at,at:at,text:NOTES[i]});
-  });
-  const p=ensurePlan(cid),want=6,cur=p.indexOf('me');
-  if(cur!==want){const t=p[want];p[want]='me';p[cur]=t}
-  S.events=[];
-}
 /* ---------- helpers ---------- */
 const fmtD=ms=>new Date(ms).toLocaleDateString('th-TH',{day:'numeric',month:'short'});
 const fmtT=ms=>new Date(ms).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
@@ -743,18 +797,19 @@ function approveSub(sub,opt){
 
 /* ---------- shells ---------- */
 function demoBar(){
-  return `<div class="demo"><span class="dtag">เดโม</span><div class="seg" role="group" aria-label="สลับบทบาท"><button data-act="role" data-v="student" aria-pressed="${S.role==='student'}">นักเรียน</button><button data-act="role" data-v="teacher" aria-pressed="${S.role==='teacher'}">ครู</button></div><button class="dreset" data-act="reset">รีเซ็ตข้อมูล</button></div>`;
+  const label=S.role==='teacher'?esc((fbAuth.currentUser&&fbAuth.currentUser.email)||''):(meS()?esc(meS().name):'');
+  return `<div class="demo"><span class="dtag">${S.role==='teacher'?'ครู':'นักเรียน'}</span><span class="muted" style="color:#cfd8f0">${label}</span><button class="dreset" data-act="logout">ออกจากระบบ</button></div>`;
 }
 const AWN='<div class="awning-wrap"><div class="awning"></div></div>';
 function navHTML(tabs,cur,act,badges){
-  return `<nav aria-label="เมนูหลัก">${tabs.map(t=>`<button data-act="${act}" data-v="${t[0]}" ${t[0]===cur?'aria-current="page"':''}><span class="nb">${ic(t[2],22)}</span>${t[1]}${badges&&badges[t[0]]?`<span class="badge ${badges[t[0]]===true?'dot':''}">${badges[t[0]]===true?'':badges[t[0]]}</span>`:''}</button>`).join('')}</nav>`;
+  return `<nav aria-label="เมนูหลัก" style="--navcols:${tabs.length}">${tabs.map(t=>`<button data-act="${act}" data-v="${t[0]}" ${t[0]===cur?'aria-current="page"':''}><span class="nb">${ic(t[2],22)}</span>${t[1]}${badges&&badges[t[0]]?`<span class="badge ${badges[t[0]]===true?'dot':''}">${badges[t[0]]===true?'':badges[t[0]]}</span>`:''}</button>`).join('')}</nav>`;
 }
 function render(){
   const v=$('#view'),pm=$('#main');
   const key=S.role+':'+(S.role==='teacher'?S.ttab:S.tab);
   const keep=(UI.viewKey===key&&pm)?pm.scrollTop:0;UI.viewKey=key;
   let html;
-  if(!S.role||(S.role==='student'&&!S.meId))html=viewEntry();
+  if(!S.role)html=viewEntry();
   else if(S.role==='student')html=studentShell();
   else html=teacherShell();
   v.innerHTML=html;
@@ -773,7 +828,7 @@ function viewEntry(){
     [{hat:'hat0',face:'shades',body:'suit',hand:'clip'},{skin:SKINS[2],hair:HAIRS[0],shirt:SHIRTS[5],gender:'f'}],
     [{hat:'crown',face:'stache',body:'apron',hand:'bag'},{skin:SKINS[3],hair:HAIRS[1],shirt:SHIRTS[4]}]
   ];
-  return `${S.role?demoBar():''}${AWN}<div class="entry">
+  return `${AWN}<div class="entry">
     <div class="hero"><h1>Marketing Quest</h1><p>ห้องเรียนการตลาดที่เก็บ EXP ได้ทุกคาบ</p>
       <div class="heroav">${H.map(h=>av(h[0],h[1],{label:'ตัวละครตัวอย่าง'})).join('')}</div><div class="ground"></div></div>
     <div class="lede">
@@ -782,16 +837,46 @@ function viewEntry(){
       <div>${ic('school',20)}<span>ช่วงสอบ ให้พาตัวละครไปนั่งที่ก่อน แล้วลิงก์ข้อสอบจะปรากฏ</span></div>
     </div>
     <div class="card stack">
-      <h3>เข้าเดโมเป็นนักเรียน</h3>
-      <div class="fld"><label for="nick">ชื่อเล่น</label><input id="nick" type="text" maxlength="14" placeholder="เช่น ข้าวปั้น" autocomplete="off"></div>
-      <div class="fld"><span class="lab">เพศตัวละคร</span><div class="typepick"><button type="button" data-act="gpick" data-v="m" class="on">ชาย</button><button type="button" data-act="gpick" data-v="f">หญิง</button></div><input id="g-in" type="hidden" value="m"></div>
-      <div class="fld"><label for="cls">ห้องเรียน</label><select id="cls">${CLASSES.map(c=>`<option value="${c.id}">${c.name}: ${c.subs.map(s=>SUBJECTS[s].name).join(', ')}</option>`).join('')}</select></div>
-      <button class="btn pri block" data-act="enter-student">เริ่มเล่น</button>
+      <h3>เข้าสู่ระบบนักเรียน</h3>
+      <div id="stuLoginErr"></div>
+      <div class="fld"><label for="login-cls">ห้องเรียน</label><select id="login-cls">${CLASSES.map(c=>`<option value="${c.id}">${c.name}: ${c.subs.map(s=>SUBJECTS[s].name).join(', ')}</option>`).join('')}</select></div>
+      <div class="fld"><label for="login-sid">รหัสนักศึกษา</label><input id="login-sid" type="text" inputmode="numeric" placeholder="เช่น 6401012345" autocomplete="off"></div>
+      <button class="btn pri block" data-act="login-student" ${UI.loginBusy?'disabled':''}>เข้าสู่ระบบ</button>
     </div>
     <div style="height:12px"></div>
-    <button class="btn block" data-act="enter-teacher">เข้าเดโมเป็นครู</button>
-    <p class="hint" style="margin-top:14px;text-align:center">ต้นแบบสำหรับดูหน้าตาและขั้นตอน ข้อมูลทั้งหมดเป็นตัวอย่าง และเก็บไว้ในเครื่องนี้เท่านั้น</p>
+    <div class="card stack">
+      <h3>เข้าสู่ระบบครู</h3>
+      <div id="teaLoginErr"></div>
+      <div class="fld"><label for="login-email">อีเมล</label><input id="login-email" type="email" autocomplete="username"></div>
+      <div class="fld"><label for="login-pass">รหัสผ่าน</label><input id="login-pass" type="password" autocomplete="current-password"></div>
+      <button class="btn block" data-act="login-teacher" ${UI.loginBusy?'disabled':''}>เข้าสู่ระบบ</button>
+    </div>
+    <p class="hint" style="margin-top:14px;text-align:center">ลืมรหัสนักศึกษาหรือเข้าไม่ได้ ติดต่อครูผู้สอน</p>
   </div>`;
+}
+async function doStudentLogin(cid,sid){
+  UI.loginBusy=true;
+  try{
+    await ensureAuthed();
+    const snap=await fbDB.ref('classes/'+cid+'/roster/'+sid).once('value');
+    const r=snap.val();
+    if(!r){UI.loginBusy=false;$('#stuLoginErr').innerHTML='<div class="err">ไม่พบรหัสนักศึกษานี้ในห้องที่เลือก ตรวจสอบรหัสหรือติดต่อครู</div>';return}
+    const psnap=await fbDB.ref('classes/'+cid+'/students/'+sid).once('value');
+    let prof=psnap.val();
+    if(!prof){
+      prof={col:{skin:SKINS[1],hair:HAIRS[1],shirt:SHIRTS[1],gender:'m'},equip:Object.assign({},DEF_EQ)};
+      await fbDB.ref('classes/'+cid+'/students/'+sid).set(prof).catch(()=>{});
+    }
+    S.students=S.students.filter(s=>!(s.id===sid&&s.cls===cid));
+    S.students.push({id:sid,cls:cid,name:((r.first||'')+' '+(r.last||'')).trim()||sid,col:prof.col,equip:prof.equip});
+    S.meId=sid;UI.loginBusy=false;
+    attachSyncForClasses([cid]);
+    S.role='student';S.tab='quests';UI.qs='todo';UI.sub='all';
+    commit();
+  }catch(e){
+    UI.loginBusy=false;
+    $('#stuLoginErr').innerHTML='<div class="err">เชื่อมต่อฐานข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง</div>';
+  }
 }
 
 /* ---------- student ---------- */
@@ -1444,14 +1529,30 @@ function redeem(rid){
   sheet(`<h2>แลกรางวัลนี้ไหม</h2><div class="card" style="margin:10px 0 14px"><h3>${esc(r.name)}</h3><p class="muted">${esc(r.desc)}</p><p style="margin-top:8px">ใช้ <b>${r.price} EXP</b> เหลือ ${bal-r.price} EXP · อันดับและเลเวลไม่ลดลง</p></div><div class="row"><button class="btn sp" data-act="close">ยกเลิก</button><button class="btn pri sp" data-act="redeem-ok" data-id="${r.id}">ยืนยันแลก</button></div>`);
 }
 /* ---------- teacher ---------- */
-const TTABS=[['inbox','รอตรวจ','inbox'],['quests','เควสต์','flag'],['room','ห้องเรียน','school'],['rewards','รางวัล','ticket'],['over','ภาพรวม','users']];
+const TTABS=[['inbox','รอตรวจ','inbox'],['roster','รายชื่อ','users'],['quests','เควสต์','flag'],['room','ห้องเรียน','school'],['rewards','รางวัล','ticket'],['over','ภาพรวม','users']];
 function teacherShell(){
   const pend=S.subs.filter(x=>x.status==='pending'&&quest(x.qid)).length;
   const req=S.redeems.filter(x=>x.status==='requested').length;
   const badges={};if(pend)badges.inbox=pend;if(req)badges.rewards=req;
   let body='';
-  if(S.ttab==='inbox')body=tInbox();else if(S.ttab==='quests')body=tQuests();else if(S.ttab==='room')body=tRoom();else if(S.ttab==='rewards')body=tRewards();else body=tOver();
+  if(S.ttab==='inbox')body=tInbox();else if(S.ttab==='roster')body=tRoster();else if(S.ttab==='quests')body=tQuests();else if(S.ttab==='room')body=tRoom();else if(S.ttab==='rewards')body=tRewards();else body=tOver();
   return `${demoBar()}${AWN}<div class="top" style="padding-bottom:10px"><div class="who"><b style="font-size:19px">มุมมองครู</b><span>ตรวจงาน สร้างเควสต์ เปิดห้องสอบ</span></div></div><main id="main">${body}</main>${navHTML(TTABS,S.ttab,'ttab',badges)}`;
+}
+function tRoster(){
+  const cid=UI.tc;if(!cls(cid))UI.tc='c11';
+  const roster=(SYNC_DATA[UI.tc]&&SYNC_DATA[UI.tc].roster)||{};
+  const ids=Object.keys(roster).sort((a,b)=>a.localeCompare(b));
+  let out=`<div class="chips">${CLASSES.map(c=>`<button data-act="tc" data-v="${c.id}" aria-pressed="${UI.tc===c.id}">${c.name}</button>`).join('')}</div>`;
+  out+=`<div class="card" style="margin-bottom:14px">
+    <h3 style="margin-bottom:8px">เพิ่มรายชื่อหลายคนพร้อมกัน</h3>
+    <p class="muted" style="font-size:13px;margin-bottom:8px">พิมพ์บรรทัดละ 1 คน รูปแบบ: รหัสนักศึกษา,ชื่อ,นามสกุล</p>
+    <div id="rosterErr"></div>
+    <div class="fld"><textarea id="roster-bulk" placeholder="6401012345,สมชาย,ใจดี&#10;6401012346,สมหญิง,ขยัน"></textarea></div>
+    <button class="btn pri block" data-act="roster-bulk-save">บันทึกรายชื่อ</button>
+  </div>`;
+  out+=`<h3 style="margin-bottom:10px">รายชื่อในห้องนี้ (${ids.length} คน)</h3>`;
+  out+=ids.length?ids.map(sid=>{const r=roster[sid];return `<div class="trow"><div class="row"><b class="sp">${esc(sid)} · ${esc(((r.first||'')+' '+(r.last||'')).trim())}</b><button class="btn sm bad" data-act="roster-del" data-id="${sid}">ลบ</button></div></div>`}).join(''):empty('ยังไม่มีรายชื่อ','เพิ่มรายชื่อนักเรียนด้วยฟอร์มด้านบน');
+  return out;
 }
 function tInbox(){
   const f=UI.ifilter;
@@ -1471,7 +1572,7 @@ function tInbox(){
   return out;
 }
 function tQuests(){
-  let out=`<button class="btn pri block" data-act="quest-new" style="margin-bottom:14px">${ic('plus',20)}สร้างเควสต์ใหม่</button>`;
+  let out=`<p class="muted" style="font-size:13px;margin-bottom:10px">เควสต์ที่สร้างหรือแก้ไขตอนนี้ จะเห็นเฉพาะเครื่องนี้ก่อน (ยังไม่ซิงก์ข้ามเครื่อง จะเพิ่มในเฟสถัดไป)</p><button class="btn pri block" data-act="quest-new" style="margin-bottom:14px">${ic('plus',20)}สร้างเควสต์ใหม่</button>`;
   CLASSES.forEach(c=>{
     const qs=myQuests(c.id).sort((a,b)=>(a.due<Date.now())-(b.due<Date.now())||a.due-b.due);
     const n=S.students.filter(s=>s.cls===c.id).length;
@@ -1489,7 +1590,7 @@ function tRewards(){
   const reqs=S.redeems.filter(x=>x.status==='requested').sort((a,b)=>a.at-b.at);
   let out=`<h3 style="margin-bottom:10px">คำขอแลกรางวัล ${reqs.length?`<span class="chip coral">${reqs.length}</span>`:''}</h3>`;
   out+=reqs.length?reqs.map(x=>{const s=stu(x.sid),r=S.rewards.find(r=>r.id===x.rid);return `<div class="trow"><div class="row"><div class="bust" style="width:40px;height:40px;border-radius:10px">${s?av(s.equip,s.col,{vb:BUST}):''}</div><div class="sp"><b>${esc(s?s.name:'นักเรียน')}</b> <small class="muted">${s?esc(cls(s.cls).name):''}</small><br><span>${esc(r?r.name:'รางวัล')}</span><br><small class="muted">${x.code} · ใช้ ${x.price} EXP · ${ago(x.at)}</small></div><button class="btn sm go" data-act="given" data-id="${x.id}">มอบแล้ว</button></div></div>`}).join(''):`<p class="muted" style="margin-bottom:10px">ไม่มีคำขอค้าง</p>`;
-  out+=`<div class="row" style="margin:20px 0 10px"><h3 class="sp">รางวัลที่ตั้งไว้</h3><button class="btn sm pri" data-act="reward-new">${ic('plus',16)}เพิ่ม</button></div><p class="muted" style="font-size:13px;margin-bottom:10px">รายการนี้เป็นตัวอย่าง ครูแก้ชื่อ ราคา และจำนวนสิทธิ์ต่อคนได้เอง</p>`;
+  out+=`<div class="row" style="margin:20px 0 10px"><h3 class="sp">รางวัลที่ตั้งไว้</h3><button class="btn sm pri" data-act="reward-new">${ic('plus',16)}เพิ่ม</button></div><p class="muted" style="font-size:13px;margin-bottom:10px">ครูแก้ชื่อ ราคา และจำนวนสิทธิ์ต่อคนได้เอง (รายการที่แก้ตอนนี้ยังเห็นเฉพาะเครื่องนี้ จะซิงก์ข้ามเครื่องในเฟสถัดไป)</p>`;
   out+=S.rewards.map(r=>`<button class="trow" data-act="reward-edit" data-id="${r.id}"><div class="row"><b class="sp">${esc(r.name)}</b><span class="tag">${r.price}<small>EXP</small></span></div><small class="muted">${esc(r.desc)} · ${r.limit>0?`สูงสุด ${r.limit} ครั้งต่อคน`:'ไม่จำกัดครั้ง'}</small></button>`).join('');
   return out;
 }
@@ -1634,17 +1735,30 @@ function stopTick(){PROJ=null}
 /* ---------- actions ---------- */
 function val(id){const e=document.getElementById(id);return e?e.value:''}
 const ACT={
-  role(el){const v=el.dataset.v;S.role=v;closeLayer();commit()},
-  reset(){
-    sheet(`<h2>รีเซ็ตข้อมูลเดโม</h2><p class="desc">ข้อมูลที่คุณทดลองทั้งหมดจะหายไป และกลับไปเป็นข้อมูลตัวอย่างชุดเริ่มต้น</p><div class="row"><button class="btn sp" data-act="close">ยกเลิก</button><button class="btn bad sp" data-act="reset-ok">รีเซ็ต</button></div>`);
-  },
-  'reset-ok'(){closeLayer();UI.qs='todo';UI.sub='all';UI.slot='hat';seed();commit()},
   close(){closeLayer()},
   tab(el){S.tab=el.dataset.v;closeLayer();commit()},
   ttab(el){S.ttab=el.dataset.v;closeLayer();commit()},
-  'enter-student'(){const n=val('nick').trim();const cid=val('cls');const g=val('g-in')||'m';createMe(n,cid,g);S.role='student';S.tab='quests';UI.qs='todo';UI.sub='all';commit();toast('ยินดีต้อนรับ '+meS().name)},
-  gpick(el){const v=document.getElementById('g-in');if(v)v.value=el.dataset.v;$$('[data-act=gpick]').forEach(b=>b.classList.toggle('on',b.dataset.v===el.dataset.v))},
-  'enter-teacher'(){S.role='teacher';commit()},
+  'login-student'(){
+    const cid=val('login-cls'),sid=val('login-sid').trim();
+    if(!sid){$('#stuLoginErr').innerHTML='<div class="err">กรอกรหัสนักศึกษาก่อนนะ</div>';return}
+    $('#stuLoginErr').innerHTML='';
+    doStudentLogin(cid,sid);
+  },
+  'login-teacher'(){
+    const email=val('login-email').trim(),pass=val('login-pass');
+    if(!email||!pass){$('#teaLoginErr').innerHTML='<div class="err">กรอกอีเมลและรหัสผ่าน</div>';return}
+    $('#teaLoginErr').innerHTML='';
+    fbAuth.signInWithEmailAndPassword(email,pass).then(()=>{
+      S.role='teacher';attachSyncForClasses(CLASSES.map(c=>c.id));commit();
+    }).catch(e=>{
+      $('#teaLoginErr').innerHTML='<div class="err">'+esc(teacherErrMsg(e))+'</div>';
+    });
+  },
+  logout(){
+    try{fbAuth.signOut()}catch(e){}
+    detachSync();
+    S.role=null;S.meId=null;closeLayer();commit();
+  },
   qs(el){UI.qs=el.dataset.v;render()},
   qsub(el){UI.sub=el.dataset.v;render()},
   qview(el){UI.qview=el.dataset.v;render()},
@@ -1657,13 +1771,14 @@ const ACT={
     const cd=S.codes[q.id],v=val('code-in').trim();
     if(!cd||cd.exp<Date.now()||cd.code!==v){$('#codeerr').innerHTML='<div class="err">รหัสไม่ถูกต้องหรือหมดอายุแล้ว ลองดูหน้าจอครูอีกครั้งนะ</div>';return}
     const sub={id:nid('x'),sid:S.meId,qid:q.id,status:'pending',sent:Date.now(),at:Date.now(),text:'',exp:0};
-    S.subs.push(sub);approveSub(sub,{auto:true});closeLayer();commit();
+    S.subs.push(sub);approveSub(sub,{auto:true});fbSubWrite(sub);closeLayer();commit();
   },
   'sub-submit'(el){
     const q=quest(el.dataset.id),t=val('sub-text').trim();
     if(t.length<3&&!PIMG){$('#suberr').innerHTML='<div class="err">พิมพ์คำตอบสั้นๆ หรือแนบรูปงานก่อนส่งนะ</div>';return}
     S.subs=S.subs.filter(x=>!(x.sid===S.meId&&x.qid===q.id&&x.status==='revise'));
-    S.subs.push({id:nid('x'),sid:S.meId,qid:q.id,status:'pending',sent:Date.now(),at:Date.now(),text:t,img:PIMG||null,exp:0});
+    const sub={id:nid('x'),sid:S.meId,qid:q.id,status:'pending',sent:Date.now(),at:Date.now(),text:t,img:PIMG||null,exp:0};
+    S.subs.push(sub);fbSubWrite(sub);
     PIMG=null;closeLayer();commit();toast('ส่งงานแล้ว รอครูตรวจ');
   },
   qpick(el){QZ.pick=+el.dataset.i;const q=quest(QZ.qid),it=QUIZ[q.sub][QZ.i];const ok=QZ.pick===it.a;if(ok)QZ.right++;QZ.marks[QZ.i]=ok?'ok':'no';$('#qbody').innerHTML=quizHTML()},
@@ -1671,7 +1786,7 @@ const ACT={
     const q=quest(QZ.qid),bank=QUIZ[q.sub];QZ.i++;QZ.pick=null;
     if(QZ.i>=bank.length&&QZ.right>=2){
       const sub={id:nid('x'),sid:S.meId,qid:q.id,status:'pending',sent:Date.now(),at:Date.now(),text:'',exp:0,score:QZ.right};
-      S.subs.push(sub);approveSub(sub,{auto:true});QZ=null;closeLayer();commit();return;
+      S.subs.push(sub);approveSub(sub,{auto:true});fbSubWrite(sub);QZ=null;closeLayer();commit();return;
     }
     $('#qbody').innerHTML=quizHTML();
   },
@@ -1679,24 +1794,24 @@ const ACT={
   'streak-claim'(el){
     const q=quest(el.dataset.id);if(!q||streakOf(S.meId)<q.need)return;
     const sub={id:nid('x'),sid:S.meId,qid:q.id,status:'pending',sent:Date.now(),at:Date.now(),text:'',exp:0};
-    S.subs.push(sub);approveSub(sub,{auto:true,bonus:true});closeLayer();commit();
+    S.subs.push(sub);approveSub(sub,{auto:true,bonus:true});fbSubWrite(sub);closeLayer();commit();
   },
   'reveal-close'(){S.events.shift();closeLayer();commit()},
   'reveal-equip'(){
     const ev=S.events.shift(),me=meS();
     ev.items.map(item).filter(Boolean).forEach(i=>me.equip[i.slot]=i.id);
-    S.tab='wardrobe';disposeMap3D();closeLayer();commit();toast('ใส่ชุดใหม่แล้ว');
+    S.tab='wardrobe';disposeMap3D();fbProfileWrite(me,{equip:me.equip});closeLayer();commit();toast('ใส่ชุดใหม่แล้ว');
   },
   slot(el){UI.slot=el.dataset.v;render()},
-  equip(el){const me=meS(),it=item(el.dataset.id);me.equip[it.slot]=it.id;disposeMap3D();commit()},
+  equip(el){const me=meS(),it=item(el.dataset.id);me.equip[it.slot]=it.id;disposeMap3D();fbProfileWrite(me,{equip:me.equip});commit()},
   locked(el){lockedSheet(el.dataset.id)},
-  color(el){const me=meS();me.col[el.dataset.k]=el.dataset.v;disposeMap3D();commit()},
-  gender(el){const me=meS();me.col.gender=el.dataset.v;disposeMap3D();commit()},
+  color(el){const me=meS();me.col[el.dataset.k]=el.dataset.v;disposeMap3D();fbProfileWrite(me,{col:me.col});commit()},
+  gender(el){const me=meS();me.col.gender=el.dataset.v;disposeMap3D();fbProfileWrite(me,{col:me.col});commit()},
   redeem(el){redeem(el.dataset.id)},
   'redeem-ok'(el){
     const me=meS(),r=S.rewards.find(x=>x.id===el.dataset.id);if(!r)return;
     const x={id:nid('d'),sid:me.id,rid:r.id,price:r.price,at:Date.now(),status:'requested',code:'RW-'+String(1000+Math.floor(Math.random()*9000))};
-    S.redeems.push(x);save();render();ticketSheet(x);
+    S.redeems.push(x);fbRedeemWrite(x);save();render();ticketSheet(x);
   },
   ticket(el){const x=S.redeems.find(r=>r.id===el.dataset.id);if(x)ticketSheet(x)},
   lb(el){UI.lb=el.dataset.v;render()},
@@ -1737,10 +1852,34 @@ const ACT={
   'sess-start'(){const cid=UI.tc,s=S.sess[cid];if(!s)return;s.status='open';s.tOpen=Date.now();commit();toast(s.kind==='exam'?'เริ่มสอบแล้ว ลิงก์ปรากฏให้คนที่นั่งแล้ว':'เริ่มคาบแล้ว')},
   'sess-end'(){const cid=UI.tc,s=S.sess[cid];if(!s)return;s.status='ended';SIM.forEach(clearTimeout);commit();toast('ปิดแล้ว ลิงก์ถูกซ่อน')},
   'sim-seat'(){simSeat();toast('กำลังจำลองนักเรียนเข้านั่ง')},
+  /* teacher roster */
+  'roster-bulk-save'(){
+    const cid=UI.tc,text=val('roster-bulk');
+    const lines=text.split('\n').map(l=>l.trim()).filter(Boolean);
+    const updates={};let bad=0;
+    lines.forEach(line=>{
+      const parts=line.split(',').map(s=>s.trim());
+      if(parts.length<2||!parts[0]){bad++;return}
+      updates[parts[0]]={first:parts[1]||'',last:parts[2]||''};
+    });
+    if(!Object.keys(updates).length){$('#rosterErr').innerHTML='<div class="err">ไม่พบรายชื่อที่ถูกต้อง ตรวจรูปแบบอีกครั้ง</div>';return}
+    $('#rosterErr').innerHTML='';
+    fbDB.ref('classes/'+cid+'/roster').update(updates).then(()=>{
+      toast('บันทึกรายชื่อแล้ว'+(bad?` (ข้าม ${bad} บรรทัดที่ไม่ถูกต้อง)`:''));
+    }).catch(()=>{$('#rosterErr').innerHTML='<div class="err">บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง</div>'});
+  },
+  'roster-del'(el){
+    const sid=el.dataset.id;
+    sheet(`<h2>ลบรายชื่อนี้ไหม</h2><p class="desc">${esc(sid)} จะเข้าสู่ระบบไม่ได้อีก ข้อมูลความคืบหน้าเดิมยังอยู่ แต่เข้าไม่ได้จนกว่าจะเพิ่มรายชื่อกลับ</p><div class="row"><button class="btn sp" data-act="close">ยกเลิก</button><button class="btn bad sp" data-act="roster-del-ok" data-id="${sid}">ลบ</button></div>`);
+  },
+  'roster-del-ok'(el){
+    const cid=UI.tc,sid=el.dataset.id;
+    fbDB.ref('classes/'+cid+'/roster/'+sid).remove().then(()=>{closeLayer();toast('ลบแล้ว')}).catch(()=>{closeLayer();toast('ลบไม่สำเร็จ ลองใหม่อีกครั้ง')});
+  },
   /* teacher inbox */
   ifilter(el){UI.ifilter=el.dataset.v;render()},
-  approve(el){const x=S.subs.find(s=>s.id===el.dataset.id);if(x)approveSub(x);commit()},
-  'approve-all'(el){S.subs.filter(x=>x.qid===el.dataset.id&&x.status==='pending'&&(UI.ifilter==='all'||(stu(x.sid)&&stu(x.sid).cls===UI.ifilter))).forEach(x=>approveSub(x));commit();toast('อนุมัติทั้งกลุ่มแล้ว')},
+  approve(el){const x=S.subs.find(s=>s.id===el.dataset.id);if(x){approveSub(x);fbSubWrite(x)}commit()},
+  'approve-all'(el){S.subs.filter(x=>x.qid===el.dataset.id&&x.status==='pending'&&(UI.ifilter==='all'||(stu(x.sid)&&stu(x.sid).cls===UI.ifilter))).forEach(x=>{approveSub(x);fbSubWrite(x)});commit();toast('อนุมัติทั้งกลุ่มแล้ว')},
   'revise-open'(el){
     const x=S.subs.find(s=>s.id===el.dataset.id),st=x&&stu(x.sid);if(!x)return;
     sheet(`<h2>ส่งกลับให้ ${esc(st.name)} แก้</h2><div class="fld"><label for="rv-note">บอกว่าต้องแก้อะไร</label><textarea id="rv-note" placeholder="เช่น เพิ่มรายละเอียดอีกนิด"></textarea></div>
@@ -1748,7 +1887,7 @@ const ACT={
     <div class="row"><button class="btn sp" data-act="close">ยกเลิก</button><button class="btn bad sp" data-act="revise-send" data-id="${x.id}">ส่งกลับ</button></div>`);
   },
   'rv-chip'(el){$('#rv-note').value=el.dataset.t},
-  'revise-send'(el){const x=S.subs.find(s=>s.id===el.dataset.id);if(x){x.status='revise';x.note=val('rv-note').trim()||'ลองเพิ่มรายละเอียดอีกนิด';x.at=Date.now()}closeLayer();commit();toast('ส่งกลับแล้ว')},
+  'revise-send'(el){const x=S.subs.find(s=>s.id===el.dataset.id);if(x){x.status='revise';x.note=val('rv-note').trim()||'ลองเพิ่มรายละเอียดอีกนิด';x.at=Date.now();fbSubWrite(x)}closeLayer();commit();toast('ส่งกลับแล้ว')},
   /* teacher quests */
   'quest-new'(){questForm(null)},
   'quest-edit'(el){questForm(quest(el.dataset.id))},
@@ -1781,7 +1920,7 @@ const ACT={
     closeLayer();commit();toast('บันทึกรางวัลแล้ว');
   },
   'reward-del'(el){S.rewards=S.rewards.filter(r=>r.id!==el.dataset.id);closeLayer();commit();toast('ลบรางวัลแล้ว')},
-  given(el){const x=S.redeems.find(r=>r.id===el.dataset.id);if(x)x.status='given';commit();toast('บันทึกว่ามอบแล้ว')},
+  given(el){const x=S.redeems.find(r=>r.id===el.dataset.id);if(x){x.status='given';fbRedeemWrite(x)}commit();toast('บันทึกว่ามอบแล้ว')},
   'toggle-board'(el){S.set[el.dataset.v]=!S.set[el.dataset.v];commit()},
   csv(){
     const rows=[['ห้อง','ชื่อเล่น','EXP สะสม','EXP คงเหลือ','EXP 7 วันล่าสุด','เควสต์ที่ผ่าน']];
@@ -1812,6 +1951,15 @@ function start(snap){
   S=(snap&&snap.v===2&&snap.students)?snap:load();
   if(!S)seed();
   CLASSES.forEach(c=>ensurePlan(c.id));
+  if(S.role==='teacher'){
+    ensureAuthed().then(()=>attachSyncForClasses(CLASSES.map(c=>c.id))).catch(()=>{});
+  }else if(S.role==='student'&&S.meId){
+    const me=meS(),cid=me?me.cls:null;
+    if(cid)ensureAuthed().then(()=>attachSyncForClasses([cid])).catch(()=>{});
+    else{S.role=null;S.meId=null}
+  }else{
+    ensureAuthed().catch(()=>{});
+  }
   render();
 }
 start({});
