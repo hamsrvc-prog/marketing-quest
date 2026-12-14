@@ -83,6 +83,19 @@ nav button[aria-current=page] .nb{background:var(--coin);border-color:var(--ink)
 
 /* basics */
 .card{background:#fff;border:2.5px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:12px 14px}
+.haunted-card{background:#2a2140;color:#f3eaff;border-color:#160f28}
+.haunted-card .muted{color:#c9b8e8}
+.haunted-banner{animation:hglow 1.8s ease-in-out infinite}
+@keyframes hglow{0%,100%{box-shadow:0 4px 0 var(--ink)}50%{box-shadow:0 4px 0 var(--ink),0 0 18px 2px #a855f7}}
+.haunted-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.haunted3d{background:#070510}
+.hcharge{position:absolute;left:10px;right:10px;top:10px;z-index:4;background:rgba(10,8,20,.75);border:2px solid #000;border-radius:12px;padding:6px 10px;color:#fff}
+.hcharge .prog{height:10px;margin-bottom:4px;background:#1a1428}
+.hcharge .prog i{background:repeating-linear-gradient(45deg,#a855f7 0 8px,#d9a9ff 8px 16px)}
+.hcharge small{color:#e3d6ff}
+.hscareflash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9}
+.hscareflash.on{animation:hscare .35s ease-out}
+@keyframes hscare{0%{opacity:.92}100%{opacity:0}}
 .stack{display:flex;flex-direction:column;gap:12px}
 .row{display:flex;align-items:center;gap:10px}
 .sp{flex:1}
@@ -406,22 +419,64 @@ function rebuildFromSync(){
 function attachSyncForClasses(cids){
   detachSync();
   cids.forEach(cid=>{
-    SYNC_DATA[cid]={roster:{},profiles:{},subs:{},redeems:{}};
+    SYNC_DATA[cid]={roster:{},profiles:{},subs:{},redeems:{},haunted:null};
     const rRef=fbDB.ref('classes/'+cid+'/roster');
     const pRef=fbDB.ref('classes/'+cid+'/students');
     const sRef=fbDB.ref('classes/'+cid+'/subs');
     const dRef=fbDB.ref('classes/'+cid+'/redeems');
+    const hRef=fbDB.ref('classes/'+cid+'/haunted');
     const rCb=rRef.on('value',s=>{SYNC_DATA[cid].roster=s.val()||{};rebuildFromSync()});
     const pCb=pRef.on('value',s=>{SYNC_DATA[cid].profiles=s.val()||{};rebuildFromSync()});
     const sCb=sRef.on('value',s=>{SYNC_DATA[cid].subs=s.val()||{};rebuildFromSync()});
     const dCb=dRef.on('value',s=>{SYNC_DATA[cid].redeems=s.val()||{};rebuildFromSync()});
-    SYNC_REFS.push([rRef,rCb],[pRef,pCb],[sRef,sCb],[dRef,dCb]);
+    const hCb=hRef.on('value',s=>{SYNC_DATA[cid].haunted=s.val()||null;render()});
+    SYNC_REFS.push([rRef,rCb],[pRef,pCb],[sRef,sCb],[dRef,dCb],[hRef,hCb]);
   });
 }
 function fbClsOf(sid){const st=stu(sid);return st?st.cls:null}
 function fbProfileWrite(me,patch){fbDB.ref('classes/'+me.cls+'/students/'+me.id).update(patch).catch(()=>{})}
 function fbSubWrite(sub){const c=fbClsOf(sub.sid);if(!c)return;const o=Object.assign({},sub);delete o.id;fbDB.ref('classes/'+c+'/subs/'+sub.id).set(o).catch(()=>{})}
 function fbRedeemWrite(x){const c=fbClsOf(x.sid);if(!c)return;const o=Object.assign({},x);delete o.id;fbDB.ref('classes/'+c+'/redeems/'+x.id).set(o).catch(()=>{})}
+function hauntedOf(cid){return(SYNC_DATA[cid]&&SYNC_DATA[cid].haunted)||{status:'idle',sub:null,charge:0,doorOpen:false}}
+function fbHauntedUpdate(cid,patch){return fbDB.ref('classes/'+cid+'/haunted').update(patch)}
+function fbHauntedCharge(cid){
+  return fbDB.ref('classes/'+cid+'/haunted/charge').transaction(cur=>{
+    return Math.min(HAUNTED_CHARGE_MAX,(cur||0)+HAUNTED_CHARGE_STEP);
+  }).then(res=>{
+    if(res.committed&&res.snapshot.val()>=HAUNTED_CHARGE_MAX)fbDB.ref('classes/'+cid+'/haunted/doorOpen').set(true).catch(()=>{});
+  }).catch(()=>{});
+}
+/* live player positions live under a separate path from haunted meta-state,
+   so frequent position writes don't trigger a full view re-render. Keyed by
+   class id, since a teacher may be watching a room while a student plays. */
+let HPLAYERS_ROOM={},HPLAYERS_REFS={};
+function attachHauntedPlayers(cid,onChange){
+  if(HPLAYERS_REFS[cid])return;
+  const ref=fbDB.ref('classes/'+cid+'/hplayers');
+  const cb=ref.on('value',s=>{HPLAYERS_ROOM[cid]=s.val()||{};if(onChange)onChange()});
+  HPLAYERS_REFS[cid]={ref,cb};
+}
+function detachHauntedPlayers(cid){
+  const r=HPLAYERS_REFS[cid];if(!r)return;
+  r.ref.off('value',r.cb);
+  delete HPLAYERS_REFS[cid];delete HPLAYERS_ROOM[cid];
+}
+function detachAllHauntedPlayers(){Object.keys(HPLAYERS_REFS).forEach(detachHauntedPlayers)}
+let HPRESENCE_REF=null,HPRESENCE_T=0;
+function hauntedPresenceStart(cid,sid,name){
+  hauntedPresenceStop();
+  HPRESENCE_REF=fbDB.ref('classes/'+cid+'/hplayers/'+sid);
+  HPRESENCE_REF.onDisconnect().remove();
+  HPRESENCE_REF.set({x:HPOS.x,z:HPOS.z,ry:HPOS.ry,name,t:Date.now()}).catch(()=>{});
+}
+function hauntedPresenceUpdate(){
+  if(!HPRESENCE_REF)return;
+  const now=Date.now();if(now-HPRESENCE_T<180)return;HPRESENCE_T=now;
+  HPRESENCE_REF.update({x:HPOS.x,z:HPOS.z,ry:HPOS.ry,t:now}).catch(()=>{});
+}
+function hauntedPresenceStop(){
+  if(HPRESENCE_REF){HPRESENCE_REF.onDisconnect().cancel();HPRESENCE_REF.remove().catch(()=>{});HPRESENCE_REF=null;}
+}
 
 const CLASSES=[
   {id:'c11',name:'ปวช.1/1',subs:['s2005','s2009','s2014']},
@@ -470,8 +525,10 @@ const ITEMS=[
   {id:'bag',slot:'hand',name:'ถุงช้อปปิ้ง'},
   {id:'clip',slot:'hand',name:'คลิปบอร์ดจัดซื้อ'},
   {id:'phone',slot:'hand',name:'มือถือขายออนไลน์'},
-  {id:'trophy',slot:'hand',name:'ถ้วยนักขายยอดเยี่ยม',lv:5}
+  {id:'trophy',slot:'hand',name:'ถ้วยนักขายยอดเยี่ยม',lv:5},
+  {id:'survivorcoat',slot:'body',name:'เสื้อคลุมผู้รอดจากบ้านผีสิง',haunted:1}
 ];
+const HAUNTED_CHARGE_STEP=20,HAUNTED_CHARGE_MAX=100,HAUNTED_EXP=80;
 const SLOTS=[['hat','หมวก'],['face','หน้า'],['body','เสื้อ'],['hand','ถือ'],['color','สี'],['gender','เพศ']];
 const item=id=>ITEMS.find(i=>i.id===id);
 
@@ -599,7 +656,7 @@ function poster(seed){
 }
 /* ---------- state ---------- */
 let S=null;
-const UI={qs:'todo',sub:'all',slot:'hat',lb:'all',ifilter:'all',tc:'c11',qtc:'all',viewKey:'',walking:false,edit:false,swapFrom:null,qview:'map',loginBusy:false};
+const UI={qs:'todo',sub:'all',slot:'hat',lb:'all',ifilter:'all',tc:'c11',qtc:'all',viewKey:'',walking:false,edit:false,swapFrom:null,qview:'map',loginBusy:false,haunted:false};
 let MAPPOS={cls:null,x:0,z:11,ry:0};
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&o.v===2&&o.students)return o}}catch(e){}return null}
@@ -623,12 +680,13 @@ const lvB=l=>[25*(l-1)*(l-1),25*l*l];
 const titleOf=l=>TITLES[Math.min(l,8)-1];
 function streakOf(sid){
   const w=new Set();
-  approved(sid).filter(x=>!x.bonus).forEach(x=>w.add(Math.floor((Date.now()-x.at)/(7*DAY))));
+  approved(sid).filter(x=>!x.bonus&&!x.haunted).forEach(x=>w.add(Math.floor((Date.now()-x.at)/(7*DAY))));
   let k=w.has(0)?0:1,n=0;while(w.has(k)){n++;k++}return n;
 }
 function owned(sid){
   const lv=levelOf(expOf(sid)),done=new Set(approved(sid).map(x=>x.qid));
-  return ITEMS.filter(it=>it.free||(it.lv&&lv>=it.lv)||S.quests.some(q=>q.unlock===it.id&&done.has(q.id))).map(i=>i.id);
+  const escaped=S.subs.some(x=>x.sid===sid&&x.status==='approved'&&x.haunted);
+  return ITEMS.filter(it=>it.free||(it.lv&&lv>=it.lv)||(it.haunted&&escaped)||S.quests.some(q=>q.unlock===it.id&&done.has(q.id))).map(i=>i.id);
 }
 function status(sid,q){
   const subs=S.subs.filter(x=>x.sid===sid&&x.qid===q.id).sort((a,b)=>b.at-a.at);
@@ -806,15 +864,21 @@ function navHTML(tabs,cur,act,badges){
 }
 function render(){
   const v=$('#view'),pm=$('#main');
-  const key=S.role+':'+(S.role==='teacher'?S.ttab:S.tab);
+  const key=S.role+':'+(S.role==='teacher'?S.ttab:(UI.haunted?'haunted':S.tab));
   const keep=(UI.viewKey===key&&pm)?pm.scrollTop:0;UI.viewKey=key;
+  if(S.role==='student'&&UI.haunted&&meS()&&hauntedOf(meS().cls).status!=='open'){
+    UI.haunted=false;toast('ครูปิดบ้านผีสิงแล้ว');
+  }
   let html;
   if(!S.role)html=viewEntry();
+  else if(S.role==='student'&&UI.haunted)html=viewHaunted(meS());
   else if(S.role==='student')html=studentShell();
   else html=teacherShell();
   v.innerHTML=html;
   const m=$('#main');if(m)m.scrollTop=keep;
-  if(S.role==='student'&&S.meId&&S.tab==='quests'&&UI.qview!=='list')initMap3D(meS());
+  if(S.role==='student'&&UI.haunted)initHauntedMap3D(meS());
+  else disposeHauntedMap3D();
+  if(S.role==='student'&&S.meId&&!UI.haunted&&S.tab==='quests'&&UI.qview!=='list')initMap3D(meS());
   else disposeMap3D();
   if(S.role==='student'&&S.meId&&S.events.length&&!$('#layer').firstChild)showReveal();
   startTickIfNeeded();
@@ -1189,12 +1253,12 @@ function blockedByBuilding(x,z){
 const KEYS={};
 const KEYDIR={arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]};
 document.addEventListener('keydown',e=>{
-  if(!MAP3D)return;
+  if(!MAP3D&&!HMAP3D)return;
   const tag=(e.target&&e.target.tagName)||'';
   if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')return;
   const k=e.key.toLowerCase();
   if(KEYDIR[k]){KEYS[k]=true;e.preventDefault();}
-  else if(e.code==='Space'){doJump3D();e.preventDefault();}
+  else if(e.code==='Space'){if(HMAP3D)doJumpHaunted();else doJump3D();e.preventDefault();}
 });
 document.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(KEYDIR[k])KEYS[k]=false});
 function keyVec(){
@@ -1253,6 +1317,242 @@ function checkDoorProximity3D(){
     box.hidden=false;
   }else{box.hidden=true;box.innerHTML='';}
 }
+/* ---------- haunted house 3D ---------- */
+let HMAP3D=null,HPOS={x:0,z:10,ry:Math.PI},HPLAYERS_CID=null;
+const HROOM_R=15;
+function disposeHauntedMap3D(){
+  if(HPLAYERS_CID){detachHauntedPlayers(HPLAYERS_CID);HPLAYERS_CID=null;}
+  hauntedPresenceStop();
+  if(!HMAP3D)return;
+  if(HMAP3D.raf)cancelAnimationFrame(HMAP3D.raf);
+  if(HMAP3D.ro)HMAP3D.ro.disconnect();
+  try{HMAP3D.renderer.dispose()}catch(e){}
+  HMAP3D=null;
+}
+function makeGhost3D(){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshLambertMaterial({color:0xeaf1ff,transparent:true,opacity:.82,emissive:0x334477,emissiveIntensity:.3});
+  const body=new THREE.Mesh(new THREE.SphereGeometry(.85,12,10,0,Math.PI*2,0,Math.PI*.62),mat);
+  body.position.y=1.5;g.add(body);
+  const skirt=new THREE.Mesh(new THREE.ConeGeometry(.85,1.3,10,1,true),mat);
+  skirt.position.y=.5;g.add(skirt);
+  const eyeMat=new THREE.MeshBasicMaterial({color:0x1a1a2e});
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(.1,6,6),eyeMat);eyeL.position.set(-.22,1.58,.72);g.add(eyeL);
+  const eyeR=eyeL.clone();eyeR.position.x=.22;g.add(eyeR);
+  return g;
+}
+function makeGenerator3D(){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(2.2,2,1.6),new THREE.MeshLambertMaterial({color:0x4a4a52}));
+  body.position.y=1;g.add(body);
+  const drum=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,1.1,14),new THREE.MeshLambertMaterial({color:0x6b6b74}));
+  drum.rotation.z=Math.PI/2;drum.position.set(0,1.4,.95);g.add(drum);
+  const lamp=new THREE.Mesh(new THREE.SphereGeometry(.22,10,10),new THREE.MeshLambertMaterial({color:0xff3b3b,emissive:0xff3b3b,emissiveIntensity:1}));
+  lamp.position.set(0,2.15,0);g.add(lamp);
+  return g;
+}
+function makeDoor3D(){
+  const g=new THREE.Group();
+  const frame=new THREE.Mesh(new THREE.BoxGeometry(2.6,3.4,.3),new THREE.MeshLambertMaterial({color:0x3a2a1a}));
+  frame.position.y=1.7;g.add(frame);
+  const slab=new THREE.Mesh(new THREE.BoxGeometry(2.1,3,.2),new THREE.MeshLambertMaterial({color:0x5a3a22}));
+  slab.position.set(0,1.6,.1);g.add(slab);
+  return g;
+}
+function initHauntedMap3D(me){
+  const holder=document.getElementById('hMapHolder');
+  if(!holder||typeof THREE==='undefined'||!me)return;
+  const cid=me.cls,h=hauntedOf(cid);
+  if(HMAP3D&&HMAP3D.cls===cid&&HMAP3D.sub===h.sub){
+    if(HMAP3D.renderer.domElement.parentNode!==holder){holder.innerHTML='';holder.appendChild(HMAP3D.renderer.domElement)}
+    HMAP3D.resize();
+    if(!HMAP3D.raf)HMAP3D.raf=requestAnimationFrame(HMAP3D.frame);
+    return;
+  }
+  disposeHauntedMap3D();
+  HPLAYERS_CID=cid;
+  attachHauntedPlayers(cid,render);
+  hauntedPresenceStart(cid,me.id,me.name);
+  HPOS={x:0,z:10,ry:Math.PI};
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x070510);
+  scene.fog=new THREE.FogExp2(0x070510,.05);
+  const camera=new THREE.PerspectiveCamera(55,1,.1,220);
+  const renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+  holder.innerHTML='';holder.appendChild(renderer.domElement);
+  scene.add(new THREE.AmbientLight(0x443355,.5));
+  const flicker=new THREE.PointLight(0xffb866,1.4,22,2);flicker.position.set(0,5,0);scene.add(flicker);
+  const floor=new THREE.Mesh(new THREE.CylinderGeometry(HROOM_R,HROOM_R+1,1.4,24),new THREE.MeshLambertMaterial({color:0x1c1726}));
+  floor.position.y=-.7;scene.add(floor);
+  const wall=new THREE.Mesh(new THREE.CylinderGeometry(HROOM_R+.3,HROOM_R+.3,9,24,1,true),new THREE.MeshLambertMaterial({color:0x120e1c,side:THREE.BackSide}));
+  wall.position.y=3.8;scene.add(wall);
+  const genPos={x:-6,z:-4};
+  const generator=makeGenerator3D();generator.position.set(genPos.x,0,genPos.z);scene.add(generator);
+  const doorPos={x:6,z:6};
+  const door=makeDoor3D();door.position.set(doorPos.x,0,doorPos.z);door.rotation.y=Math.atan2(-doorPos.x,-doorPos.z);scene.add(door);
+  const ghost=makeGhost3D();ghost.position.set(3,1,-5);scene.add(ghost);
+  const avatar=makeAvatar3D(me.col,me.equip);
+  avatar.position.set(HPOS.x,0,HPOS.z);avatar.rotation.y=HPOS.ry;
+  scene.add(avatar);
+  const othersGroup=new THREE.Group();scene.add(othersGroup);
+  HMAP3D={renderer,scene,camera,avatar,genPos,doorPos,ghost,flicker,othersGroup,others:{},cls:cid,sub:h.sub,t:0,last:0,vy:0,scareT:14+Math.random()*10,scareState:'idle'};
+  HMAP3D.resize=function(){
+    const w=holder.clientWidth,hh=holder.clientHeight;if(!w||!hh)return;
+    renderer.setSize(w,hh,false);camera.aspect=w/hh;camera.updateProjectionMatrix();
+  };
+  HMAP3D.ro=(typeof ResizeObserver!=='undefined')?new ResizeObserver(HMAP3D.resize):null;
+  if(HMAP3D.ro)HMAP3D.ro.observe(holder);
+  HMAP3D.resize();
+  HMAP3D.frame=function(ts){
+    if(!HMAP3D)return;
+    const dt=Math.min(.05,(ts-(HMAP3D.last||ts))/1000);HMAP3D.last=ts;
+    stepHauntedMove3D(dt);
+    animateHauntedWalk3D(dt);
+    hauntedPresenceUpdate();
+    HMAP3D.vy=(HMAP3D.vy||0)-18*dt;
+    let ny=HMAP3D.avatar.position.y+HMAP3D.vy*dt;
+    if(ny<=0){ny=0;HMAP3D.vy=0;}
+    HMAP3D.avatar.position.y=ny;
+    stepGhost3D(dt);
+    syncOtherPlayers3D();
+    flicker.intensity=1.1+Math.sin(ts*.01)*.15+(Math.random()-.5)*.25;
+    const a=HMAP3D.avatar,camDist=8.5,camH=5.8;
+    camera.position.lerp(new THREE.Vector3(a.position.x,camH,a.position.z+camDist),.18);
+    camera.lookAt(a.position.x,1,a.position.z);
+    renderer.render(scene,camera);
+    checkGeneratorProximity3D();
+    checkDoorExit3D();
+    HMAP3D.raf=requestAnimationFrame(HMAP3D.frame);
+  };
+  HMAP3D.raf=requestAnimationFrame(HMAP3D.frame);
+}
+function doJumpHaunted(){
+  if(!HMAP3D)return;
+  if(HMAP3D.avatar.position.y<=.01&&(HMAP3D.vy||0)<=0)HMAP3D.vy=7.2;
+}
+function canStandHaunted(x,z){return Math.hypot(x,z)<=HROOM_R-.5}
+function stepHauntedMove3D(dt){
+  if(!HMAP3D)return;
+  const v=inputVec();
+  HMAP3D.moving=v.mag>.08;
+  if(HMAP3D.moving){
+    const len=Math.min(1,v.mag),speed=6;
+    const dirX=v.dx/v.mag*len,dirZ=v.dy/v.mag*len;
+    let x=HPOS.x,z=HPOS.z;
+    const nx=x+dirX*speed*dt;if(canStandHaunted(nx,z))x=nx;
+    const nz=z+dirZ*speed*dt;if(canStandHaunted(x,nz))z=nz;
+    HPOS.x=x;HPOS.z=z;
+    HPOS.ry=Math.atan2(dirX,dirZ);
+    HMAP3D.avatar.rotation.y=HPOS.ry;
+  }
+  HMAP3D.avatar.position.x=HPOS.x;HMAP3D.avatar.position.z=HPOS.z;
+}
+function animateHauntedWalk3D(dt){
+  if(!HMAP3D)return;
+  const a=HMAP3D.avatar,walking=!!HMAP3D.moving;
+  if(walking)HMAP3D.t+=dt*8.5;
+  ['legL','legR','armL','armR'].forEach((n,idx)=>{
+    const o=a.getObjectByName(n);if(!o)return;
+    const amp=walking?.55:0,ph=HMAP3D.t+(idx%2?Math.PI:0);
+    o.rotation.x=Math.sin(ph)*amp*(idx>=2?-1:1);
+  });
+}
+function stepGhost3D(dt){
+  if(!HMAP3D)return;
+  const g=HMAP3D.ghost;
+  HMAP3D.scareT-=dt;
+  if(HMAP3D.scareState==='idle'){
+    if(!HMAP3D.wander||Math.hypot(g.position.x-HMAP3D.wander.x,g.position.z-HMAP3D.wander.z)<.6){
+      const ang=Math.random()*Math.PI*2,r=Math.random()*(HROOM_R-3);
+      HMAP3D.wander={x:Math.cos(ang)*r,z:Math.sin(ang)*r};
+    }
+    const dx=HMAP3D.wander.x-g.position.x,dz=HMAP3D.wander.z-g.position.z,d=Math.hypot(dx,dz)||1;
+    g.position.x+=dx/d*1.1*dt;g.position.z+=dz/d*1.1*dt;
+    g.position.y=1+Math.sin(Date.now()*.002)*.15;
+    g.rotation.y=Math.atan2(dx,dz);
+    if(HMAP3D.scareT<=0){HMAP3D.scareState='charge';HMAP3D.scareT=.9;triggerJumpScareFlash();}
+  }else if(HMAP3D.scareState==='charge'){
+    const a=HMAP3D.avatar,dx=a.position.x-g.position.x,dz=a.position.z-g.position.z,d=Math.hypot(dx,dz)||1;
+    g.position.x+=dx/d*9*dt;g.position.z+=dz/d*9*dt;
+    g.rotation.y=Math.atan2(dx,dz);
+    if(HMAP3D.scareT<=0||d<1.4){HMAP3D.scareState='retreat';HMAP3D.scareT=1.2;}
+  }else if(HMAP3D.scareState==='retreat'){
+    g.position.x+=(Math.random()-.5)*.1;g.position.z+=(Math.random()-.5)*.1;
+    if(HMAP3D.scareT<=0){HMAP3D.scareState='idle';HMAP3D.scareT=16+Math.random()*14;HMAP3D.wander=null;}
+  }
+}
+let HAUDIO=null;
+function playScareSting(){
+  try{
+    HAUDIO=HAUDIO||new (window.AudioContext||window.webkitAudioContext)();
+    const ctx=HAUDIO,now=ctx.currentTime;
+    const osc=ctx.createOscillator(),gain=ctx.createGain();
+    osc.type='sawtooth';osc.frequency.setValueAtTime(180,now);osc.frequency.exponentialRampToValueAtTime(55,now+.45);
+    gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.35,now+.03);gain.gain.exponentialRampToValueAtTime(.0001,now+.55);
+    osc.connect(gain);gain.connect(ctx.destination);
+    osc.start(now);osc.stop(now+.6);
+  }catch(e){}
+}
+function triggerJumpScareFlash(){
+  playScareSting();
+  const el=document.getElementById('hScareFlash');if(!el)return;
+  el.classList.remove('on');void el.offsetWidth;el.classList.add('on');
+}
+function checkGeneratorProximity3D(){
+  const box=$('#genPrompt');if(!box||!HMAP3D)return;
+  const d=Math.hypot(HPOS.x-HMAP3D.genPos.x,HPOS.z-HMAP3D.genPos.z);
+  const near=d<3.4;
+  if(HMAP3D.genNear===near)return;
+  HMAP3D.genNear=near;
+  if(near){box.innerHTML=`<button class="btn pri block" data-act="gen-interact">${ic('flame',18)} ปั่นไฟ (ตอบคำถาม)</button>`;box.hidden=false;}
+  else{box.hidden=true;box.innerHTML='';}
+}
+function checkDoorExit3D(){
+  const box=$('#exitPrompt');if(!box||!HMAP3D)return;
+  const h=hauntedOf(HMAP3D.cls);
+  const d=Math.hypot(HPOS.x-HMAP3D.doorPos.x,HPOS.z-HMAP3D.doorPos.z);
+  const near=d<3.4&&h.doorOpen;
+  if(HMAP3D.doorNear===near)return;
+  HMAP3D.doorNear=near;
+  if(near){box.innerHTML=`<button class="btn go block" data-act="haunted-escape">${ic('door',18)} หนีออกจากบ้านผีสิง!</button>`;box.hidden=false;}
+  else{box.hidden=true;box.innerHTML='';}
+}
+function syncOtherPlayers3D(){
+  if(!HMAP3D)return;
+  const cid=HMAP3D.cls,live=HPLAYERS_ROOM[cid]||{};
+  const ids=Object.keys(live).filter(id=>id!==S.meId);
+  Object.keys(HMAP3D.others).forEach(id=>{
+    if(!ids.includes(id)){HMAP3D.othersGroup.remove(HMAP3D.others[id].obj);delete HMAP3D.others[id];}
+  });
+  ids.forEach(id=>{
+    const p=live[id];if(!p)return;
+    let o=HMAP3D.others[id];
+    if(!o){
+      const st=stu(id);
+      const obj=makeAvatar3D((st&&st.col)||{skin:SKINS[0],hair:HAIRS[0],shirt:SHIRTS[3],gender:'m'},(st&&st.equip)||DEF_EQ);
+      HMAP3D.othersGroup.add(obj);
+      o=HMAP3D.others[id]={obj,tx:p.x,tz:p.z};
+    }
+    o.tx=p.x;o.tz=p.z;
+    o.obj.position.x+=(o.tx-o.obj.position.x)*.25;
+    o.obj.position.z+=(o.tz-o.obj.position.z)*.25;
+    o.obj.rotation.y=p.ry||0;
+  });
+}
+function viewHaunted(me){
+  const h=hauntedOf(me.cls),sb=SUBJECTS[h.sub]||{name:'',color:'#888'};
+  return `<div class="haunted-top"><button class="btn sm" data-act="exit-haunted">${ic('x',16)} ออกจากบ้านผีสิง</button><span class="chip" style="background:${sb.color}">${esc(sb.name)}</span></div>
+  <div class="map3d haunted3d"><div id="hMapHolder" class="map3dholder"><div class="maploading">กำลังโหลดบ้านผีสิง…</div></div>
+  <div class="hcharge"><div class="prog"><i style="width:${h.charge||0}%"></i></div><small>ปั่นไฟสะสมพลัง ${h.charge||0}%${h.doorOpen?' · ประตูเปิดแล้ว!':''}</small></div>
+  <div class="joy" aria-hidden="true"><div class="joyknob" id="joyKnob"></div></div>
+  <button class="jumpbtn" data-act="jump-haunted" aria-label="กระโดด">${ic('up',26)}</button>
+  <div id="genPrompt" class="doorprompt" hidden></div>
+  <div id="exitPrompt" class="doorprompt" hidden></div>
+  <div id="hScareFlash" class="hscareflash"></div>
+  </div>
+  <p class="hint">ลากจอยสติ๊กเดิน เข้าใกล้เครื่องปั่นไฟเพื่อตอบคำถามสะสมพลัง เมื่อประตูเปิดแล้วให้เดินไปที่ประตูเพื่อหนีออกไป ระวังผี!</p>`;
+}
 function viewMap(me){
   return `<div class="map3d"><div id="map3dHolder" class="map3dholder"><div class="maploading">กำลังโหลดแผนที่ 3 มิติ…</div></div><div class="joy" aria-hidden="true"><div class="joyknob" id="joyKnob"></div></div><button class="jumpbtn" data-act="jump3d" aria-label="กระโดด">${ic('up',26)}</button><div id="doorPrompt" class="doorprompt" hidden></div></div>
   <p class="hint">ลากจอยสติ๊กมุมซ้ายล่างเพื่อเดินข้ามสะพานไปแต่ละเกาะะวิชา แตะปุ่มขวาล่างเพื่อกระโดด เข้าใกล้อาคารแล้วแตะปุ่ม “เข้า” เพื่อทำเควสต์</p>`;
@@ -1287,10 +1587,19 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointermove',e=>{if(JOY.active&&e.pointerId===JOY.id)updateJoy(e.clientX,e.clientY)});
 document.addEventListener('pointerup',endJoy);
 document.addEventListener('pointercancel',endJoy);
-document.addEventListener('pointerdown',e=>{if(e.target.closest('.jumpbtn'))doJump3D();});
+document.addEventListener('pointerdown',e=>{if(e.target.closest('.jumpbtn')){if(HMAP3D)doJumpHaunted();else doJump3D();}});
+function hauntedBanner(me){
+  const h=hauntedOf(me.cls);
+  if(h.status!=='open')return'';
+  const sb=SUBJECTS[h.sub];
+  const already=S.subs.some(x=>x.sid===me.id&&x.status==='approved'&&x.haunted&&x.qid==='haunted_'+h.sub);
+  return `<button class="card haunted-card haunted-banner" data-act="enter-haunted" style="display:block;width:100%;text-align:left;margin-bottom:12px">
+    <div class="row"><span style="font-size:24px">🎃</span><div class="sp"><b>บ้านผีสิงเปิดแล้ว!</b><div class="muted" style="font-size:13px">วิชา ${esc(sb?sb.name:'')} · ปั่นไฟตอบคำถามเพื่อหนีออกไป${already?' (หนีออกมาแล้ว เข้าไปเล่นซ้ำได้)':''}</div></div>${ic('door',22)}</div>
+  </button>`;
+}
 function questsTab(me){
   const seg=`<div class="seg2" role="group" aria-label="มุมมองเควสต์"><button data-act="qview" data-v="map" aria-pressed="${UI.qview!=='list'}">${ic('map',16)} แผนที่</button><button data-act="qview" data-v="list" aria-pressed="${UI.qview==='list'}">${ic('inbox',16)} รายการ</button></div>`;
-  return seg+(UI.qview==='list'?viewQuests(me):viewMap(me));
+  return hauntedBanner(me)+seg+(UI.qview==='list'?viewQuests(me):viewMap(me));
 }
 
 /* quest sheet */
@@ -1345,6 +1654,21 @@ function quizHTML(){
   return `${prog}<div class="lab" style="margin-bottom:8px">ข้อ ${QZ.i+1}/${bank.length}: ${esc(it.q)}</div>
   ${it.o.map((o,i)=>`<button class="opt ${ans?(i===it.a?'ok':(i===QZ.pick?'no':'')):''}" data-act="qpick" data-i="${i}" ${ans?'disabled':''}><span class="k">${'กขค'[i]}</span><span>${esc(o)}</span></button>`).join('')}
   ${ans?`<div class="explain"><b>${QZ.pick===it.a?'ถูกต้อง':'ยังไม่ถูก'}</b> ${esc(it.e)}</div><button class="btn pri block" data-act="qnext">${QZ.i+1>=bank.length?'ดูผล':'ข้อต่อไป'}</button>`:''}`;
+}
+
+/* haunted house generator quiz */
+let HGEN=null;
+function genSheet(){
+  const me=meS(),h=hauntedOf(me.cls),bank=QUIZ[h.sub]||[];
+  if(!bank.length){sheet(`<h2>ปั่นไฟ</h2><p class="desc">วิชานี้ยังไม่มีชุดคำถามในต้นแบบ</p><button class="btn block" data-act="close">ปิด</button>`);return}
+  HGEN={sub:h.sub,idx:Math.floor(Math.random()*bank.length),pick:null};
+  sheet(`<h2>🔧 ปั่นไฟ</h2><p class="desc">ตอบถูกเพื่อสะสมพลังเปิดประตูทางออก</p><div id="hgbody">${hgenHTML()}</div>`);
+}
+function hgenHTML(){
+  const bank=QUIZ[HGEN.sub]||[],it=bank[HGEN.idx],ans=HGEN.pick!=null;
+  return `<div class="lab" style="margin-bottom:8px">${esc(it.q)}</div>
+  ${it.o.map((o,i)=>`<button class="opt ${ans?(i===it.a?'ok':(i===HGEN.pick?'no':'')):''}" data-act="hgpick" data-i="${i}" ${ans?'disabled':''}><span class="k">${'กขค'[i]}</span><span>${esc(o)}</span></button>`).join('')}
+  ${ans?`<div class="explain"><b>${HGEN.pick===it.a?'ถูกต้อง! ไฟเริ่มติด':'ยังไม่ถูก'}</b> ${esc(it.e)}</div><button class="btn pri block" data-act="gen-again">ลองคำถามข้อใหม่</button>`:''}`;
 }
 
 /* reveal */
@@ -1532,12 +1856,21 @@ function redeem(rid){
 }
 /* ---------- teacher ---------- */
 const TTABS=[['inbox','รอตรวจ','inbox'],['roster','รายชื่อ','users'],['quests','เควสต์','flag'],['room','ห้องเรียน','school'],['rewards','รางวัล','ticket'],['over','ภาพรวม','users']];
+let TEACHER_ROOM_WATCH=null;
+function syncTeacherRoomWatch(){
+  const want=(S.role==='teacher'&&S.ttab==='room')?UI.tc:null;
+  if(TEACHER_ROOM_WATCH===want)return;
+  if(TEACHER_ROOM_WATCH)detachHauntedPlayers(TEACHER_ROOM_WATCH);
+  TEACHER_ROOM_WATCH=want;
+  if(want)attachHauntedPlayers(want,render);
+}
 function teacherShell(){
   const pend=S.subs.filter(x=>x.status==='pending'&&quest(x.qid)).length;
   const req=S.redeems.filter(x=>x.status==='requested').length;
   const badges={};if(pend)badges.inbox=pend;if(req)badges.rewards=req;
   let body='';
   if(S.ttab==='inbox')body=tInbox();else if(S.ttab==='roster')body=tRoster();else if(S.ttab==='quests')body=tQuests();else if(S.ttab==='room')body=tRoom();else if(S.ttab==='rewards')body=tRewards();else body=tOver();
+  syncTeacherRoomWatch();
   return `${demoBar()}${AWN}<div class="top" style="padding-bottom:10px"><div class="who"><b style="font-size:19px">มุมมองครู</b><span>ตรวจงาน สร้างเควสต์ เปิดห้องสอบ</span></div></div><main id="main">${body}</main>${navHTML(TTABS,S.ttab,'ttab',badges)}`;
 }
 function tRoster(){
@@ -1618,11 +1951,33 @@ function tOver(){
 }
 
 /* teacher classroom */
+function tHaunted(cid){
+  const c=cls(cid),h=hauntedOf(cid),quizSubs=c.subs.filter(s=>QUIZ[s]&&QUIZ[s].length);
+  const nplayers=Object.keys(HPLAYERS_ROOM[cid]||{}).length;
+  let out=`<div class="card haunted-card" style="margin-bottom:14px">
+    <div class="row" style="align-items:flex-start"><div class="sp"><h3>🎃 บ้านผีสิง</h3><p class="muted" style="font-size:13px">กิจกรรมพิเศษ: นักเรียนเข้าไปปั่นไฟตอบคำถามวิชานี้เพื่อหนีออกจากบ้านผีสิง</p></div>
+    <span class="chip ${h.status==='open'?'leaf':''}">${h.status==='open'?'เปิดอยู่':'ปิดอยู่'}</span></div>`;
+  if(!quizSubs.length){
+    out+=`<p class="muted" style="margin-top:8px">ห้องนี้ยังไม่มีวิชาที่มีชุดคำถามตัวอย่างสำหรับทำปริศนา</p>`;
+  }else if(h.status==='open'){
+    const sb=SUBJECTS[h.sub];
+    out+=`<p style="margin-top:8px"><b>วิชาที่เปิดอยู่:</b> ${esc(sb?sb.name:'')}</p>
+    <div class="prog" style="margin:8px 0"><i style="width:${h.charge||0}%"></i></div>
+    <p class="muted" style="font-size:13px">ปั่นไฟแล้ว ${h.charge||0}% ${h.doorOpen?'· ประตูเปิดแล้ว!':''} · กำลังเล่นอยู่ ${nplayers} คน</p>
+    <button class="btn bad block" style="margin-top:10px" data-act="haunted-close">ปิดบ้านผีสิง</button>`;
+  }else{
+    out+=`<div class="fld" style="margin-top:8px"><label for="h-sub">เลือกวิชา</label><select id="h-sub">${quizSubs.map(s=>`<option value="${s}">${esc(SUBJECTS[s].name)}</option>`).join('')}</select></div>
+    <button class="btn pri block" data-act="haunted-open">เปิดบ้านผีสิง</button>`;
+  }
+  out+=`</div>`;
+  return out;
+}
 function tRoom(){
   if(!cls(UI.tc))UI.tc='c11';
   const cid=UI.tc,s=S.sess[cid],L=live(cid),c=cls(cid);
   const list=S.students.filter(x=>x.cls===cid),seated=S.seated[cid]||{},n=list.length,cnt=list.filter(x=>seated[x.id]).length;
   let out=`<div class="chips">${CLASSES.map(x=>`<button data-act="tc" data-v="${x.id}" aria-pressed="${cid===x.id}">${x.name}</button>`).join('')}</div>`;
+  out+=tHaunted(cid);
   const stat=L?L.status:'idle';
   const stName={idle:'ยังไม่เปิดห้อง',checkin:'เปิดห้องแล้ว',open:L&&L.kind==='class'?'คาบเริ่มแล้ว':'กำลังสอบ',ended:L&&L.timeup?'หมดเวลา':'จบแล้ว'};
   if(!s){
@@ -1759,6 +2114,10 @@ const ACT={
   logout(){
     try{fbAuth.signOut()}catch(e){}
     detachSync();
+    disposeHauntedMap3D();
+    detachAllHauntedPlayers();
+    TEACHER_ROOM_WATCH=null;
+    UI.haunted=false;
     S.role=null;S.meId=null;closeLayer();commit();
   },
   qs(el){UI.qs=el.dataset.v;render()},
@@ -1798,6 +2157,35 @@ const ACT={
     const sub={id:nid('x'),sid:S.meId,qid:q.id,status:'pending',sent:Date.now(),at:Date.now(),text:'',exp:0};
     S.subs.push(sub);approveSub(sub,{auto:true,bonus:true});fbSubWrite(sub);closeLayer();commit();
   },
+  /* haunted house */
+  'enter-haunted'(){UI.haunted=true;commit()},
+  'exit-haunted'(){UI.haunted=false;closeLayer();commit()},
+  'jump-haunted'(){doJumpHaunted()},
+  'gen-interact'(){genSheet()},
+  hgpick(el){
+    const bank=QUIZ[HGEN.sub]||[],it=bank[HGEN.idx];
+    HGEN.pick=+el.dataset.i;
+    $('#hgbody').innerHTML=hgenHTML();
+    if(HGEN.pick===it.a)fbHauntedCharge(meS().cls);
+  },
+  'gen-again'(){
+    const bank=QUIZ[HGEN.sub]||[];
+    HGEN.idx=Math.floor(Math.random()*bank.length);HGEN.pick=null;
+    $('#hgbody').innerHTML=hgenHTML();
+  },
+  'haunted-escape'(){
+    const me=meS(),h=hauntedOf(me.cls),qid='haunted_'+h.sub;
+    const already=S.subs.some(x=>x.sid===me.id&&x.status==='approved'&&x.haunted&&x.qid===qid);
+    UI.haunted=false;
+    if(already){commit();toast('ออกจากบ้านผีสิงแล้ว');return}
+    const sub={id:nid('x'),sid:me.id,qid,status:'approved',exp:HAUNTED_EXP,sent:Date.now(),at:Date.now(),text:'',haunted:true};
+    S.subs.push(sub);fbSubWrite(sub);
+    sheet(`<h2>🎉 หนีออกมาได้แล้ว!</h2><p class="desc">คุณหนีออกจากบ้านผีสิงสำเร็จ ได้รับ +${HAUNTED_EXP} EXP และปลดล็อกชุดใหม่</p>
+    ${itemPreview(item('survivorcoat'),me)}
+    <div class="row"><button class="btn sp" data-act="close">ปิด</button><button class="btn pri sp" data-act="haunted-equip-reward">ใส่เลย</button></div>`);
+    commit();
+  },
+  'haunted-equip-reward'(){const me=meS();me.equip.body='survivorcoat';disposeMap3D();fbProfileWrite(me,{equip:me.equip});closeLayer();commit();toast('ใส่ชุดใหม่แล้ว')},
   'reveal-close'(){S.events.shift();closeLayer();commit()},
   'reveal-equip'(){
     const ev=S.events.shift(),me=meS();
@@ -1854,6 +2242,21 @@ const ACT={
   'sess-start'(){const cid=UI.tc,s=S.sess[cid];if(!s)return;s.status='open';s.tOpen=Date.now();commit();toast(s.kind==='exam'?'เริ่มสอบแล้ว ลิงก์ปรากฏให้คนที่นั่งแล้ว':'เริ่มคาบแล้ว')},
   'sess-end'(){const cid=UI.tc,s=S.sess[cid];if(!s)return;s.status='ended';SIM.forEach(clearTimeout);commit();toast('ปิดแล้ว ลิงก์ถูกซ่อน')},
   'sim-seat'(){simSeat();toast('กำลังจำลองนักเรียนเข้านั่ง')},
+  /* teacher: haunted house */
+  'haunted-open'(){
+    const cid=UI.tc,sub=val('h-sub');
+    fbHauntedUpdate(cid,{status:'open',sub,charge:0,doorOpen:false,startedAt:Date.now()}).then(()=>{
+      fbDB.ref('classes/'+cid+'/hplayers').remove().catch(()=>{});
+      toast('เปิดบ้านผีสิงแล้ว');
+    }).catch(()=>toast('เปิดไม่สำเร็จ ลองใหม่อีกครั้ง'));
+  },
+  'haunted-close'(){
+    const cid=UI.tc;
+    fbHauntedUpdate(cid,{status:'idle',doorOpen:false}).then(()=>{
+      fbDB.ref('classes/'+cid+'/hplayers').remove().catch(()=>{});
+      toast('ปิดบ้านผีสิงแล้ว');
+    }).catch(()=>toast('ปิดไม่สำเร็จ ลองใหม่อีกครั้ง'));
+  },
   /* teacher roster */
   'roster-bulk-save'(){
     const cid=UI.tc,text=val('roster-bulk');
@@ -1935,7 +2338,7 @@ const ACT={
   'toggle-board'(el){S.set[el.dataset.v]=!S.set[el.dataset.v];commit()},
   csv(){
     const rows=[['ห้อง','ชื่อเล่น','EXP สะสม','EXP คงเหลือ','EXP 7 วันล่าสุด','เควสต์ที่ผ่าน']];
-    S.students.slice().sort((a,b)=>a.cls.localeCompare(b.cls)||a.name.localeCompare(b.name,'th')).forEach(s=>rows.push([cls(s.cls).name,s.name,expOf(s.id),expOf(s.id)-spentOf(s.id),weekExp(s.id,0),approved(s.id).filter(x=>!x.bonus).length]));
+    S.students.slice().sort((a,b)=>a.cls.localeCompare(b.cls)||a.name.localeCompare(b.name,'th')).forEach(s=>rows.push([cls(s.cls).name,s.name,expOf(s.id),expOf(s.id)-spentOf(s.id),weekExp(s.id,0),approved(s.id).filter(x=>!x.bonus&&!x.haunted).length]));
     const text=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
     const show=()=>sheet(`<h2>ตารางคะแนน (CSV)</h2><p class="desc">คัดลอกข้อความด้านล่างไปวางใน Google Sheets หรือ Excel</p><textarea id="csv-t" readonly style="min-height:200px;font-size:12px">${esc(text)}</textarea><div style="height:12px"></div><button class="btn block" data-act="close">ปิด</button>`);
     if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(()=>toast('คัดลอกตารางคะแนนแล้ว'),show)}else show();
