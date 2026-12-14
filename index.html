@@ -1245,6 +1245,8 @@ function checkDoorProximity3D(){
     const d=Math.hypot(MAPPOS.x-px,MAPPOS.z-pz);
     if(d<4.8&&d<best){best=d;near=b.sub;}
   });
+  if(MAP3D.doorNear===near)return;
+  MAP3D.doorNear=near;
   if(near){
     const sb=SUBJECTS[near];
     box.innerHTML=`<button class="btn pri block" data-act="enter-bldg" data-sub="${near}">${ic('door',18)} เข้า${esc(sb.name)}</button>`;
