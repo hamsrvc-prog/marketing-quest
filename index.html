@@ -1545,7 +1545,7 @@ function tRoster(){
   let out=`<div class="chips">${CLASSES.map(c=>`<button data-act="tc" data-v="${c.id}" aria-pressed="${UI.tc===c.id}">${c.name}</button>`).join('')}</div>`;
   out+=`<div class="card" style="margin-bottom:14px">
     <h3 style="margin-bottom:8px">เพิ่มรายชื่อหลายคนพร้อมกัน</h3>
-    <p class="muted" style="font-size:13px;margin-bottom:8px">พิมพ์บรรทัดละ 1 คน รูปแบบ: รหัสนักศึกษา,ชื่อ,นามสกุล</p>
+    <p class="muted" style="font-size:13px;margin-bottom:8px">บรรทัดละ 1 คน: รหัสนักศึกษา, ชื่อ, นามสกุล — คัดลอกวางจาก Excel/Google Sheets ได้เลย (รองรับทั้งคอมมาและแท็บ)</p>
     <div id="rosterErr"></div>
     <div class="fld"><textarea id="roster-bulk" placeholder="6401012345,สมชาย,ใจดี&#10;6401012346,สมหญิง,ขยัน"></textarea></div>
     <button class="btn pri block" data-act="roster-bulk-save">บันทึกรายชื่อ</button>
@@ -1855,12 +1855,21 @@ const ACT={
   /* teacher roster */
   'roster-bulk-save'(){
     const cid=UI.tc,text=val('roster-bulk');
-    const lines=text.split('\n').map(l=>l.trim()).filter(Boolean);
+    const lines=text.split('\n').map(l=>l.replace(/\r$/,'')).filter(l=>l.trim());
     const updates={};let bad=0;
     lines.forEach(line=>{
-      const parts=line.split(',').map(s=>s.trim());
+      let parts;
+      if(line.includes('\t'))parts=line.split('\t');
+      else if(line.includes(','))parts=line.split(',');
+      else parts=line.trim().split(/\s{2,}/);
+      parts=parts.map(s=>s.trim());
       if(parts.length<2||!parts[0]){bad++;return}
-      updates[parts[0]]={first:parts[1]||'',last:parts[2]||''};
+      let first=parts[1]||'',last=parts[2]||'';
+      if(!last&&first){
+        const m=first.match(/^(.*\S)\s+(\S+)$/);
+        if(m){first=m[1];last=m[2]}
+      }
+      updates[parts[0]]={first,last};
     });
     if(!Object.keys(updates).length){$('#rosterErr').innerHTML='<div class="err">ไม่พบรายชื่อที่ถูกต้อง ตรวจรูปแบบอีกครั้ง</div>';return}
     $('#rosterErr').innerHTML='';
