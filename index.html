@@ -95,6 +95,8 @@ nav button[aria-current=page] .nb{background:var(--coin);border-color:var(--ink)
 .hcharge small{color:#e3d6ff}
 .hscareflash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9}
 .hscareflash.on{animation:hscare .35s ease-out}
+.hscareflash.caught{background:#ff2b2b}
+.hscareflash.caught.on{animation:hscare .5s ease-out}
 @keyframes hscare{0%{opacity:.92}100%{opacity:0}}
 .stack{display:flex;flex-direction:column;gap:12px}
 .row{display:flex;align-items:center;gap:10px}
@@ -446,6 +448,9 @@ function fbHauntedCharge(cid){
     if(res.committed&&res.snapshot.val()>=HAUNTED_CHARGE_MAX)fbDB.ref('classes/'+cid+'/haunted/doorOpen').set(true).catch(()=>{});
   }).catch(()=>{});
 }
+function fbHauntedCaughtPenalty(cid){
+  return fbDB.ref('classes/'+cid+'/haunted/charge').transaction(cur=>Math.max(0,(cur||0)-HAUNTED_CATCH_PENALTY)).catch(()=>{});
+}
 /* live player positions live under a separate path from haunted meta-state,
    so frequent position writes don't trigger a full view re-render. Keyed by
    class id, since a teacher may be watching a room while a student plays. */
@@ -528,7 +533,7 @@ const ITEMS=[
   {id:'trophy',slot:'hand',name:'ถ้วยนักขายยอดเยี่ยม',lv:5},
   {id:'survivorcoat',slot:'body',name:'เสื้อคลุมผู้รอดจากบ้านผีสิง',haunted:1}
 ];
-const HAUNTED_CHARGE_STEP=20,HAUNTED_CHARGE_MAX=100,HAUNTED_EXP=80;
+const HAUNTED_CHARGE_STEP=20,HAUNTED_CHARGE_MAX=100,HAUNTED_EXP=80,HAUNTED_CATCH_PENALTY=15;
 const SLOTS=[['hat','หมวก'],['face','หน้า'],['body','เสื้อ'],['hand','ถือ'],['color','สี'],['gender','เพศ']];
 const item=id=>ITEMS.find(i=>i.id===id);
 
@@ -1375,17 +1380,18 @@ function initHauntedMap3D(me){
   hauntedPresenceStart(cid,me.id,me.name);
   HPOS={x:0,z:10,ry:Math.PI};
   const scene=new THREE.Scene();
-  scene.background=new THREE.Color(0x070510);
-  scene.fog=new THREE.FogExp2(0x070510,.05);
+  scene.background=new THREE.Color(0x1b1830);
+  scene.fog=new THREE.FogExp2(0x1b1830,.022);
   const camera=new THREE.PerspectiveCamera(55,1,.1,220);
   const renderer=new THREE.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
   holder.innerHTML='';holder.appendChild(renderer.domElement);
-  scene.add(new THREE.AmbientLight(0x443355,.5));
-  const flicker=new THREE.PointLight(0xffb866,1.4,22,2);flicker.position.set(0,5,0);scene.add(flicker);
-  const floor=new THREE.Mesh(new THREE.CylinderGeometry(HROOM_R,HROOM_R+1,1.4,24),new THREE.MeshLambertMaterial({color:0x1c1726}));
+  scene.add(new THREE.AmbientLight(0x9a8fc2,1.05));
+  scene.add(new THREE.HemisphereLight(0xaab6ff,0x1b1830,.6));
+  const flicker=new THREE.PointLight(0xffcf9a,2,32,1.6);flicker.position.set(0,6,0);scene.add(flicker);
+  const floor=new THREE.Mesh(new THREE.CylinderGeometry(HROOM_R,HROOM_R+1,1.4,24),new THREE.MeshLambertMaterial({color:0x332c48}));
   floor.position.y=-.7;scene.add(floor);
-  const wall=new THREE.Mesh(new THREE.CylinderGeometry(HROOM_R+.3,HROOM_R+.3,9,24,1,true),new THREE.MeshLambertMaterial({color:0x120e1c,side:THREE.BackSide}));
+  const wall=new THREE.Mesh(new THREE.CylinderGeometry(HROOM_R+.3,HROOM_R+.3,9,24,1,true),new THREE.MeshLambertMaterial({color:0x241f3a,side:THREE.BackSide}));
   wall.position.y=3.8;scene.add(wall);
   const genPos={x:-6,z:-4};
   const generator=makeGenerator3D();generator.position.set(genPos.x,0,genPos.z);scene.add(generator);
@@ -1396,7 +1402,7 @@ function initHauntedMap3D(me){
   avatar.position.set(HPOS.x,0,HPOS.z);avatar.rotation.y=HPOS.ry;
   scene.add(avatar);
   const othersGroup=new THREE.Group();scene.add(othersGroup);
-  HMAP3D={renderer,scene,camera,avatar,genPos,doorPos,ghost,flicker,othersGroup,others:{},cls:cid,sub:h.sub,t:0,last:0,vy:0,scareT:14+Math.random()*10,scareState:'idle'};
+  HMAP3D={renderer,scene,camera,avatar,genPos,doorPos,ghost,flicker,othersGroup,others:{},cls:cid,sub:h.sub,t:0,last:0,vy:0,scareT:7+Math.random()*6,scareState:'idle'};
   HMAP3D.resize=function(){
     const w=holder.clientWidth,hh=holder.clientHeight;if(!w||!hh)return;
     renderer.setSize(w,hh,false);camera.aspect=w/hh;camera.updateProjectionMatrix();
@@ -1416,7 +1422,7 @@ function initHauntedMap3D(me){
     HMAP3D.avatar.position.y=ny;
     stepGhost3D(dt);
     syncOtherPlayers3D();
-    flicker.intensity=1.1+Math.sin(ts*.01)*.15+(Math.random()-.5)*.25;
+    flicker.intensity=1.7+Math.sin(ts*.01)*.2+(Math.random()-.5)*.3;
     const a=HMAP3D.avatar,camDist=8.5,camH=5.8;
     camera.position.lerp(new THREE.Vector3(a.position.x,camH,a.position.z+camDist),.18);
     camera.lookAt(a.position.x,1,a.position.z);
@@ -1471,15 +1477,20 @@ function stepGhost3D(dt){
     g.position.x+=dx/d*1.1*dt;g.position.z+=dz/d*1.1*dt;
     g.position.y=1+Math.sin(Date.now()*.002)*.15;
     g.rotation.y=Math.atan2(dx,dz);
-    if(HMAP3D.scareT<=0){HMAP3D.scareState='charge';HMAP3D.scareT=.9;triggerJumpScareFlash();}
+    if(HMAP3D.scareT<=0){HMAP3D.scareState='charge';HMAP3D.scareT=2.4;triggerJumpScareFlash();}
   }else if(HMAP3D.scareState==='charge'){
     const a=HMAP3D.avatar,dx=a.position.x-g.position.x,dz=a.position.z-g.position.z,d=Math.hypot(dx,dz)||1;
-    g.position.x+=dx/d*9*dt;g.position.z+=dz/d*9*dt;
+    g.position.x+=dx/d*11.5*dt;g.position.z+=dz/d*11.5*dt;
     g.rotation.y=Math.atan2(dx,dz);
-    if(HMAP3D.scareT<=0||d<1.4){HMAP3D.scareState='retreat';HMAP3D.scareT=1.2;}
+    if(d<1.4){
+      HMAP3D.scareState='retreat';HMAP3D.scareT=1.4;
+      const hh=hauntedOf(HMAP3D.cls);
+      if(!hh.doorOpen){fbHauntedCaughtPenalty(HMAP3D.cls);toast('ถูกจับได้! พลังไฟรั่วไหล -'+HAUNTED_CATCH_PENALTY+'%');}
+      triggerCaughtFlash();
+    }else if(HMAP3D.scareT<=0){HMAP3D.scareState='retreat';HMAP3D.scareT=1.2;}
   }else if(HMAP3D.scareState==='retreat'){
     g.position.x+=(Math.random()-.5)*.1;g.position.z+=(Math.random()-.5)*.1;
-    if(HMAP3D.scareT<=0){HMAP3D.scareState='idle';HMAP3D.scareT=16+Math.random()*14;HMAP3D.wander=null;}
+    if(HMAP3D.scareT<=0){HMAP3D.scareState='idle';HMAP3D.scareT=8+Math.random()*7;HMAP3D.wander=null;}
   }
 }
 let HAUDIO=null;
@@ -1497,7 +1508,23 @@ function playScareSting(){
 function triggerJumpScareFlash(){
   playScareSting();
   const el=document.getElementById('hScareFlash');if(!el)return;
-  el.classList.remove('on');void el.offsetWidth;el.classList.add('on');
+  el.classList.remove('on','caught');void el.offsetWidth;el.classList.add('on');
+}
+function playCaughtThud(){
+  try{
+    HAUDIO=HAUDIO||new (window.AudioContext||window.webkitAudioContext)();
+    const ctx=HAUDIO,now=ctx.currentTime;
+    const osc=ctx.createOscillator(),gain=ctx.createGain();
+    osc.type='square';osc.frequency.setValueAtTime(90,now);osc.frequency.exponentialRampToValueAtTime(30,now+.3);
+    gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.45,now+.02);gain.gain.exponentialRampToValueAtTime(.0001,now+.4);
+    osc.connect(gain);gain.connect(ctx.destination);
+    osc.start(now);osc.stop(now+.45);
+  }catch(e){}
+}
+function triggerCaughtFlash(){
+  playCaughtThud();
+  const el=document.getElementById('hScareFlash');if(!el)return;
+  el.classList.remove('on');void el.offsetWidth;el.classList.add('caught','on');
 }
 function checkGeneratorProximity3D(){
   const box=$('#genPrompt');if(!box||!HMAP3D)return;
@@ -1551,7 +1578,7 @@ function viewHaunted(me){
   <div id="exitPrompt" class="doorprompt" hidden></div>
   <div id="hScareFlash" class="hscareflash"></div>
   </div>
-  <p class="hint">ลากจอยสติ๊กเดิน เข้าใกล้เครื่องปั่นไฟเพื่อตอบคำถามสะสมพลัง เมื่อประตูเปิดแล้วให้เดินไปที่ประตูเพื่อหนีออกไป ระวังผี!</p>`;
+  <p class="hint">ลากจอยสติ๊กเดิน เข้าใกล้เครื่องปั่นไฟเพื่อตอบคำถามสะสมพลัง เมื่อประตูเปิดแล้วให้เดินไปที่ประตูเพื่อหนีออกไป ระวังผีล่า! ถ้าโดนจับพลังไฟของทั้งห้องจะลดลง</p>`;
 }
 function viewMap(me){
   return `<div class="map3d"><div id="map3dHolder" class="map3dholder"><div class="maploading">กำลังโหลดแผนที่ 3 มิติ…</div></div><div class="joy" aria-hidden="true"><div class="joyknob" id="joyKnob"></div></div><button class="jumpbtn" data-act="jump3d" aria-label="กระโดด">${ic('up',26)}</button><div id="doorPrompt" class="doorprompt" hidden></div></div>
