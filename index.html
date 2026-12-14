@@ -1323,8 +1323,8 @@ function checkDoorProximity3D(){
   }else{box.hidden=true;box.innerHTML='';}
 }
 /* ---------- haunted house 3D ---------- */
-let HMAP3D=null,HPOS={x:0,z:10,ry:Math.PI},HPLAYERS_CID=null;
-const HROOM_R=15;
+let HMAP3D=null,HPOS={x:0,z:14,ry:Math.PI},HPLAYERS_CID=null;
+const HROOM_R=26;
 function disposeHauntedMap3D(){
   if(HPLAYERS_CID){detachHauntedPlayers(HPLAYERS_CID);HPLAYERS_CID=null;}
   hauntedPresenceStop();
@@ -1364,6 +1364,22 @@ function makeDoor3D(){
   slab.position.set(0,1.6,.1);g.add(slab);
   return g;
 }
+function makeBeacon3D(color){
+  const g=new THREE.Group();
+  const beamMat=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false,fog:false});
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.12,.45,15,8,1,true),beamMat);
+  beam.position.y=8;g.add(beam);
+  const glow=new THREE.PointLight(color,1.4,16,2);glow.position.y=2.2;g.add(glow);
+  g.userData.beamMat=beamMat;
+  return g;
+}
+function makeCrateStack3D(){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshLambertMaterial({color:0x4a3b2a});
+  const b1=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.7,1.7),mat);b1.position.y=.85;g.add(b1);
+  const b2=new THREE.Mesh(new THREE.BoxGeometry(1.3,1.3,1.3),mat);b2.position.set(.55,2,.3);b2.rotation.y=.4;g.add(b2);
+  return g;
+}
 function initHauntedMap3D(me){
   const holder=document.getElementById('hMapHolder');
   if(!holder||typeof THREE==='undefined'||!me)return;
@@ -1378,10 +1394,10 @@ function initHauntedMap3D(me){
   HPLAYERS_CID=cid;
   attachHauntedPlayers(cid,render);
   hauntedPresenceStart(cid,me.id,me.name);
-  HPOS={x:0,z:10,ry:Math.PI};
+  HPOS={x:0,z:14,ry:Math.PI};
   const scene=new THREE.Scene();
   scene.background=new THREE.Color(0x1b1830);
-  scene.fog=new THREE.FogExp2(0x1b1830,.022);
+  scene.fog=new THREE.FogExp2(0x1b1830,.015);
   const camera=new THREE.PerspectiveCamera(55,1,.1,220);
   const renderer=new THREE.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
@@ -1393,16 +1409,21 @@ function initHauntedMap3D(me){
   floor.position.y=-.7;scene.add(floor);
   const wall=new THREE.Mesh(new THREE.CylinderGeometry(HROOM_R+.3,HROOM_R+.3,9,24,1,true),new THREE.MeshLambertMaterial({color:0x241f3a,side:THREE.BackSide}));
   wall.position.y=3.8;scene.add(wall);
-  const genPos={x:-6,z:-4};
+  const genPos={x:-11,z:-7};
   const generator=makeGenerator3D();generator.position.set(genPos.x,0,genPos.z);scene.add(generator);
-  const doorPos={x:6,z:6};
+  const genBeacon=makeBeacon3D(0xff7a3d);genBeacon.position.set(genPos.x,0,genPos.z);scene.add(genBeacon);
+  const doorPos={x:12,z:11};
   const door=makeDoor3D();door.position.set(doorPos.x,0,doorPos.z);door.rotation.y=Math.atan2(-doorPos.x,-doorPos.z);scene.add(door);
-  const ghost=makeGhost3D();ghost.position.set(3,1,-5);scene.add(ghost);
+  const doorBeacon=makeBeacon3D(0xffe08a);doorBeacon.position.set(doorPos.x,0,doorPos.z);doorBeacon.visible=false;scene.add(doorBeacon);
+  [[9,-15],[-14,6],[2,-19],[-18,-4],[15,2],[-4,16]].forEach(([x,z])=>{
+    const crate=makeCrateStack3D();crate.position.set(x,0,z);scene.add(crate);
+  });
+  const ghost=makeGhost3D();ghost.position.set(5,1,-9);scene.add(ghost);
   const avatar=makeAvatar3D(me.col,me.equip);
   avatar.position.set(HPOS.x,0,HPOS.z);avatar.rotation.y=HPOS.ry;
   scene.add(avatar);
   const othersGroup=new THREE.Group();scene.add(othersGroup);
-  HMAP3D={renderer,scene,camera,avatar,genPos,doorPos,ghost,flicker,othersGroup,others:{},cls:cid,sub:h.sub,t:0,last:0,vy:0,scareT:7+Math.random()*6,scareState:'idle'};
+  HMAP3D={renderer,scene,camera,avatar,genPos,doorPos,ghost,flicker,genBeacon,doorBeacon,othersGroup,others:{},cls:cid,sub:h.sub,t:0,last:0,vy:0,scareT:7+Math.random()*6,scareState:'idle'};
   HMAP3D.resize=function(){
     const w=holder.clientWidth,hh=holder.clientHeight;if(!w||!hh)return;
     renderer.setSize(w,hh,false);camera.aspect=w/hh;camera.updateProjectionMatrix();
@@ -1423,6 +1444,10 @@ function initHauntedMap3D(me){
     stepGhost3D(dt);
     syncOtherPlayers3D();
     flicker.intensity=1.7+Math.sin(ts*.01)*.2+(Math.random()-.5)*.3;
+    const beaconPulse=.3+Math.sin(ts*.004)*.15;
+    genBeacon.userData.beamMat.opacity=beaconPulse;
+    doorBeacon.userData.beamMat.opacity=beaconPulse;
+    doorBeacon.visible=!!hauntedOf(HMAP3D.cls).doorOpen;
     const a=HMAP3D.avatar,camDist=8.5,camH=5.8;
     camera.position.lerp(new THREE.Vector3(a.position.x,camH,a.position.z+camDist),.18);
     camera.lookAt(a.position.x,1,a.position.z);
@@ -1529,7 +1554,7 @@ function triggerCaughtFlash(){
 function checkGeneratorProximity3D(){
   const box=$('#genPrompt');if(!box||!HMAP3D)return;
   const d=Math.hypot(HPOS.x-HMAP3D.genPos.x,HPOS.z-HMAP3D.genPos.z);
-  const near=d<3.4;
+  const near=d<4.4;
   if(HMAP3D.genNear===near)return;
   HMAP3D.genNear=near;
   if(near){box.innerHTML=`<button class="btn pri block" data-act="gen-interact">${ic('flame',18)} ปั่นไฟ (ตอบคำถาม)</button>`;box.hidden=false;}
@@ -1539,7 +1564,7 @@ function checkDoorExit3D(){
   const box=$('#exitPrompt');if(!box||!HMAP3D)return;
   const h=hauntedOf(HMAP3D.cls);
   const d=Math.hypot(HPOS.x-HMAP3D.doorPos.x,HPOS.z-HMAP3D.doorPos.z);
-  const near=d<3.4&&h.doorOpen;
+  const near=d<4.4&&h.doorOpen;
   if(HMAP3D.doorNear===near)return;
   HMAP3D.doorNear=near;
   if(near){box.innerHTML=`<button class="btn go block" data-act="haunted-escape">${ic('door',18)} หนีออกจากบ้านผีสิง!</button>`;box.hidden=false;}
@@ -1578,7 +1603,7 @@ function viewHaunted(me){
   <div id="exitPrompt" class="doorprompt" hidden></div>
   <div id="hScareFlash" class="hscareflash"></div>
   </div>
-  <p class="hint">ลากจอยสติ๊กเดิน เข้าใกล้เครื่องปั่นไฟเพื่อตอบคำถามสะสมพลัง เมื่อประตูเปิดแล้วให้เดินไปที่ประตูเพื่อหนีออกไป ระวังผีล่า! ถ้าโดนจับพลังไฟของทั้งห้องจะลดลง</p>`;
+  <p class="hint">ลากจอยสติ๊กเดิน สังเกตลำแสงสีส้มพุ่งขึ้นฟ้า นั่นคือเครื่องปั่นไฟ เดินเข้าไปใกล้ๆ แล้วปุ่ม "ปั่นไฟ" จะโผล่มาให้กด เมื่อพลังเต็มลำแสงสีทองจะปรากฏที่ประตูทางออก ระวังผีล่า! ถ้าโดนจับพลังไฟของทั้งห้องจะลดลง</p>`;
 }
 function viewMap(me){
   return `<div class="map3d"><div id="map3dHolder" class="map3dholder"><div class="maploading">กำลังโหลดแผนที่ 3 มิติ…</div></div><div class="joy" aria-hidden="true"><div class="joyknob" id="joyKnob"></div></div><button class="jumpbtn" data-act="jump3d" aria-label="กระโดด">${ic('up',26)}</button><div id="doorPrompt" class="doorprompt" hidden></div></div>
